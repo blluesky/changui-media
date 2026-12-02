@@ -117,6 +117,7 @@
   .chip { font: 18px "Segoe UI Emoji", sans-serif; padding: 2px 5px; }
   .chip.sel { border-color: var(--accent2); }
   #stage { position: relative; }
+  #screenText { position: absolute; z-index: 15; margin: 0; border: 2px solid var(--accent2); border-radius: 6px; background: rgba(0,0,0,.75); color: #fff; text-align: center; resize: none; overflow: hidden; white-space: pre; outline: none; }
   #mediaView { position: absolute; inset: 0; z-index: 20; background: #0e0f12; display: flex; flex-direction: column; }
   #mvTop { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); white-space: nowrap; }
   #mvName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
@@ -164,7 +165,7 @@
       <div id="mediaList"></div>
     </div>
     <div data-pane="bgm" hidden>
-      <div class="subhead">샘플 음악 (▶ 미리 듣기 · + 넣기)</div>
+      <div class="subhead">샘플 음악 (▶ 미리 듣기 · + 타임라인에 추가)</div>
       <div id="sampleList"></div>
       <div class="subhead">내 음악</div>
       <div id="bgmDrop" class="dropbox">🎵 클릭하거나 음악 파일을<br>여기로 끌어다 놓으세요<br><small>MP3 · WAV · M4A · OGG</small></div>
@@ -197,6 +198,7 @@
     <div id="tlBar">
       <button id="splitBtn" title="재생 위치에서 자르기 (S)">✂ 자르기</button>
       <button id="dupBtn" title="클립 복제">⧉ 복제</button>
+      <button id="addMusicBtn" title="음악 목록 열기">🎵 음악 추가</button>
       <button id="delBtn" class="danger" title="선택 클립 삭제 (Delete)">🗑 삭제</button>
       <span class="sp"></span>
       <label style="color:var(--muted)">확대</label>
@@ -325,7 +327,7 @@ const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 const TEXT_BASE = { content: '', size: 72, font: 'Malgun Gothic', bold: true, fill: '#ffffff', fill2: '#ffd400', gradient: false,
   stroke: '#000000', strokeW: 8, shadow: '#000000', shadowBlur: 0, shadowOff: 0, box: false, boxColor: '#000000', boxAlpha: 0.6,
-  pos: 'bottom', anim: 'none' };
+  pos: 'bottom', px: null, py: null, anim: 'none' };   // px, py: 끌어서 옮긴 자리(0~1)
 const PRESETS = [
   { name: '기본', s: {} },
   { name: '예능 노랑', s: { fill: '#ffe600', strokeW: 12, shadowOff: 6 } },
@@ -517,7 +519,8 @@ function drawText(c, local) {
   textBox = null;
   const T = { ...TEXT_BASE, ...c.text }, picked = state.selText === c.id && !state.playing && !state.exporting;
   if (!T.content.trim()) return;
-  if (picked) { T.anim = 'none'; ctx.globalAlpha = 1; }   // 고른 자막은 효과와 관계없이 다 보여준다
+  const editing = picked && textEdit && textEdit.id === c.id;
+  if (picked) { T.anim = 'none'; ctx.globalAlpha = editing ? 0 : 1; }   // 고른 자막은 효과와 관계없이 다 보여준다
   const W = canvas.width, H = canvas.height, sc = H / 1080;
   let alpha = 1, scale = 1, dy = 0, content = T.content;
   if (T.anim === 'pop') { scale = Math.max(0.001, easeOutBack(clamp(local / 0.35, 0, 1))); alpha = clamp(local / 0.15, 0, 1); }
@@ -530,8 +533,9 @@ function drawText(c, local) {
   ctx.font = `${T.bold ? 'bold ' : ''}${size}px "${T.font}", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const lines = content.split('\n'), lh = size * 1.3, blockH = lines.length * lh;
-  const cy = T.pos === 'top' ? H * 0.08 + blockH / 2 : T.pos === 'center' ? H / 2 : H * 0.92 - blockH / 2;
-  ctx.translate(W / 2, cy + dy); ctx.scale(scale, scale);
+  const cx = T.px === null ? W / 2 : T.px * W;
+  const cy = T.py !== null ? T.py * H : T.pos === 'top' ? H * 0.08 + blockH / 2 : T.pos === 'center' ? H / 2 : H * 0.92 - blockH / 2;
+  ctx.translate(cx, cy + dy); ctx.scale(scale, scale);
   const top = -blockH / 2;
   if (T.box) {
     const maxW = Math.max(...lines.map(l => ctx.measureText(l).width)), px = size * 0.45, py = size * 0.2;
@@ -549,14 +553,15 @@ function drawText(c, local) {
     ctx.shadowColor = 'transparent';
   });
   const tw = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 0.9, th = blockH + size * 0.4;
-  textBox = { id: c.id, x: W / 2 - tw / 2, y: cy - th / 2, w: tw, h: th };
+  textBox = { id: c.id, x: cx - tw / 2, y: cy - th / 2, w: tw, h: th, cx, cy, font: size };
   ctx.restore();
-  if (picked) {
+  if (picked && !editing) {
     const u = handleSize(), b = textBox, d = textDelPos();
     ctx.save();
     ctx.globalAlpha = 1; ctx.strokeStyle = '#ff7a59'; ctx.lineWidth = u / 6; ctx.setLineDash([u * .7, u * .4]);
     ctx.strokeRect(b.x, b.y, b.w, b.h);
-    ctx.setLineDash([]); ctx.fillStyle = '#e5384f'; ctx.strokeStyle = '#fff';
+    ctx.setLineDash([]); ctx.fillStyle = '#fff';
+    for (const [x, y] of textHandles()) { ctx.fillRect(x - u / 2, y - u / 2, u, u); ctx.strokeRect(x - u / 2, y - u / 2, u, u); } ctx.fillStyle = '#e5384f'; ctx.strokeStyle = '#fff';
     ctx.beginPath(); ctx.arc(d.x, d.y, u, 0, 7); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(d.x - u * .4, d.y - u * .4); ctx.lineTo(d.x + u * .4, d.y + u * .4); ctx.moveTo(d.x + u * .4, d.y - u * .4); ctx.lineTo(d.x - u * .4, d.y + u * .4); ctx.stroke();
     ctx.restore();
@@ -565,9 +570,42 @@ function drawText(c, local) {
 // ✕ 단추 자리 (화면 밖으로 나가지 않게)
 function textDelPos() {
   const u = handleSize() * 1.2, b = textBox;
-  return { x: clamp(b.x + b.w, u, canvas.width - u), y: clamp(b.y, u, canvas.height - u) };
+  return { x: clamp(b.x + b.w + u * 1.5, u, canvas.width - u), y: clamp(b.y, u, canvas.height - u) };
 }
 // 자막이 선택되어 있고 화면에도 보일 때만 그 클립을 돌려준다
+const textHandles = () => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => [textBox.x + a * textBox.w, textBox.y + b * textBox.h]);
+const onText = (x, y) => textBox && x > textBox.x && x < textBox.x + textBox.w && y > textBox.y && y < textBox.y + textBox.h;
+function onTextHandle(x, y) { const u = handleSize(); return shownText() && textHandles().some(p => Math.abs(x - p[0]) < u && Math.abs(y - p[1]) < u); }
+// 화면 위에서 바로 글자 고치기
+let textEdit = null;
+function openTextEdit(c) {
+  state.selected = c.id; selectText(c); refreshAll();
+  const ta = document.createElement('textarea'); ta.id = 'screenText'; ta.value = c.text.content; ta.spellcheck = false;
+  textEdit = { id: c.id, ta }; render();
+  if (!textBox) { textEdit = null; return; }
+  let saved = false;
+  ta.oninput = () => {
+    if (!saved) { commit(); saved = true; }
+    c.text.content = ta.value;
+    const side = $('#textIn'); if (side) side.value = ta.value;
+    renderTimeline(); render(); placeTextEdit();
+  };
+  ta.onkeydown = e => { e.stopPropagation(); if (!e.isComposing && (e.key === 'Escape' || (e.key === 'Enter' && e.ctrlKey))) { e.preventDefault(); closeTextEdit(); } };
+  ta.onblur = closeTextEdit;
+  $('#stage').append(ta); placeTextEdit(); ta.focus(); ta.select();
+}
+function placeTextEdit() {
+  if (!textEdit || !textBox) return;
+  const r = canvas.getBoundingClientRect(), s = $('#stage').getBoundingClientRect(), k = r.width / canvas.width, b = textBox, f = b.font * k;
+  const c = state.clips.find(x => x.id === textEdit.id), w = Math.max(b.w * k + f, 140), hh = Math.max(b.h * k, f * 1.7);
+  Object.assign(textEdit.ta.style, { left: r.left - s.left + b.cx * k - w / 2 + 'px', top: r.top - s.top + b.cy * k - hh / 2 + 'px', width: w + 'px', height: hh + 'px',
+    fontSize: f + 'px', lineHeight: '1.3', fontFamily: `"${c.text.font}", "Segoe UI Emoji", sans-serif`, fontWeight: c.text.bold ? 'bold' : 'normal', padding: f * .2 + 'px 0' });
+}
+function closeTextEdit() {
+  if (!textEdit) return;
+  const { ta } = textEdit; textEdit = null;
+  ta.onblur = null; ta.remove(); refreshAll();
+}
 function shownText() { return textBox && textBox.id === state.selText && !state.playing ? state.clips.find(c => c.id === state.selText) : null; }
 function selectText(c) {
   if (state.playing) pause();
@@ -577,7 +615,7 @@ function selectText(c) {
 }
 function deleteText(c) {
   if (!c || !c.text.content) return;
-  commit(); c.text.content = ''; state.selText = null; refreshAll();
+  commit(); c.text.content = ''; c.text.px = c.text.py = null; state.selText = null; refreshAll();
 }
 
 // ---------- 타임라인 ----------
@@ -763,12 +801,13 @@ function renderInspector() {
     </div>
     <div class="sec"><h3>자막 / 글맵시</h3>
       <textarea data-k="text.content" id="textIn" rows="2" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:5px;color:inherit;font:inherit;font-family:'Malgun Gothic','Segoe UI Emoji',sans-serif;padding:4px 6px;resize:vertical" placeholder="자막을 입력하세요 (줄바꿈 가능)">${escapeHtml(T.content)}</textarea>
+      <div style="color:var(--muted);font-size:11px;margin-top:4px">화면의 자막: 끌면 이동 · 모서리나 휠로 크기 · 두 번 누르면 수정</div>
       <div class="btns" style="margin-top:4px"><button data-act="deltext" class="danger">🗑 자막 삭제</button><button data-act="emoji">😀 이모티콘 ${emojiOpen ? '▲' : '▼'}</button></div>
       ${emojiOpen ? `<div class="emojis">${[...new Intl.Segmenter().segment(EMOJIS)].map(x => `<button data-emoji="${x.segment}">${x.segment}</button>`).join('')}</div>` : ''}
       <div style="margin-top:10px;color:var(--muted);font-size:11px">글맵시 스타일 (클릭하면 적용)</div>
       <div class="presets">${presetHtml}</div>
       <div class="row wide"><label>글꼴</label><select data-k="text.font">${FONTS.map(([f, n]) => opt(f, T.font, n)).join('')}</select></div>
-      ${rng('text.size', '크기', 16, 240, 1, T.size, '')}
+      ${rng('text.size', '크기', 16, 400, 1, T.size, '')}
       <div class="row wide"><label></label>${chk('text.bold', '굵게', T.bold)}</div>
       <div class="row wide"><label>글자색</label><div class="chk"><input type="color" data-k="text.fill" value="${T.fill}">${chk('text.gradient', '그라데이션', T.gradient)}${T.gradient ? `<input type="color" data-k="text.fill2" value="${T.fill2}">` : ''}</div></div>
       <div class="row wide"><label>테두리색</label><input type="color" data-k="text.stroke" value="${T.stroke}"></div>
@@ -778,7 +817,7 @@ function renderInspector() {
       ${rng('text.shadowOff', '그림자 거리', 0, 30, 1, T.shadowOff, 'px')}
       <div class="row wide"><label>배경 상자</label><div class="chk">${chk('text.box', '사용', T.box)}<input type="color" data-k="text.boxColor" value="${T.boxColor}"></div></div>
       ${rng('text.boxAlpha', '상자 투명도', 0, 1, 0.05, T.boxAlpha, '')}
-      <div class="row wide"><label>위치</label><select data-k="text.pos">${opt('top', T.pos, '위')}${opt('center', T.pos, '가운데')}${opt('bottom', T.pos, '아래')}</select></div>
+      <div class="row wide"><label>위치</label><select data-k="text.pos">${opt('top', T.pos, '위')}${opt('center', T.pos, '가운데')}${opt('bottom', T.pos, '아래')}${T.px === null ? '' : '<option value="custom" selected>직접 옮김</option>'}</select></div>
       <div class="row wide"><label>등장 효과</label><select data-k="text.anim">${opt('none', T.anim, '없음')}${opt('pop', T.anim, '톡 튀어나오기')}${opt('fade', T.anim, '서서히 나타나기')}${opt('slide', T.anim, '아래에서 올라오기')}${opt('type', T.anim, '타자 치기')}</select></div>
     </div>`;
 }
@@ -804,6 +843,7 @@ $('#inspBody').addEventListener('input', e => {
     const m = mediaOf(c);
     if (k === 'in') v = clamp(v, 0, c.out - 0.1); else v = clamp(v, c.in + 0.1, m.duration);
   }
+  if (k === 'text.pos') { if (v === 'custom') return; c.text.px = c.text.py = null; }
   setPath(c, k, v);
   const lab = $(`[data-v="${k}"]`); if (lab) lab.textContent = v + (lab.textContent.match(/[a-z%]+$/)?.[0] || '');
   if (['in', 'out', 'speed', 'fadeIn', 'fadeOut', 'text.content', 'anim.in', 'anim.out', 'anim.loop'].includes(k)) {
@@ -812,7 +852,7 @@ $('#inspBody').addEventListener('input', e => {
   }
   if (e.target.type === 'checkbox') { inspEditing = false; renderInspector(); }  // 그라데이션 등 체크 시 옵션 표시 갱신
 });
-$('#inspBody').addEventListener('change', e => { inspEditing = false; if (['in', 'out', 'dur'].includes(e.target.dataset.k)) { renderInspector(); renderTimeline(); } });
+$('#inspBody').addEventListener('change', e => { inspEditing = false; if (['in', 'out', 'dur', 'text.pos'].includes(e.target.dataset.k)) { renderInspector(); renderTimeline(); } });
 $('#inspBody').addEventListener('click', e => {
   const btn = e.target.closest('button'); if (!btn) return;
   const c = selClip(); if (!c) return;
@@ -831,7 +871,7 @@ $('#inspBody').addEventListener('click', e => {
   else if (btn.dataset.preset) {
     commit();
     const t = c.text;
-    c.text = { ...TEXT_BASE, ...PRESETS[+btn.dataset.preset].s, content: t.content, size: t.size, pos: t.pos, anim: t.anim };
+    c.text = { ...TEXT_BASE, ...PRESETS[+btn.dataset.preset].s, content: t.content, size: t.size, pos: t.pos, px: t.px, py: t.py, anim: t.anim };
     if (!c.text.content.trim()) c.text.content = '자막을 입력하세요 ✨';
     renderInspector(); renderTimeline();
   }
@@ -913,6 +953,7 @@ $('#playBtn').onclick = togglePlay;
 $('#startBtn').onclick = () => seekTo(0);
 $('#endBtn').onclick = () => seekTo(totalDur());
 $('#splitBtn').onclick = splitAtPlayhead;
+$('#addMusicBtn').onclick = () => { showTab('bgm'); $('#media').scrollTop = 0; };
 $('#delBtn').onclick = () => selMusic() ? deleteMusic() : deleteSelected();
 $('#dupBtn').onclick = duplicateSelected;
 $('#undoBtn').onclick = undo;
@@ -977,6 +1018,7 @@ function openMedia(id) {
   document.querySelectorAll('.mitem').forEach(x => x.classList.toggle('on', +x.dataset.id === id));
 }
 function closeMedia() {
+  closeTextEdit();
   if (viewId === null) return;
   viewId = null; $('#mvBody video')?.pause(); $('#mvBody').replaceChildren(); $('#mediaView').hidden = true;
   document.querySelectorAll('.mitem.on').forEach(x => x.classList.remove('on'));
@@ -985,21 +1027,35 @@ $('#mvClose').onclick = closeMedia;
 $('#mvAdd').onclick = () => { const id = viewId; closeMedia(); if (id !== null) addClip(id); };
 
 // ---------- 배경음악 ----------
-const bgmEls = new Map();   // id -> { el, gain }
+const bgmEls = new Map();   // id -> { buffer, gain, src, t0, pos0, loop }
 async function loadBgm(file, sample = false) {
   ensureAudio();
-  const el = new Audio(); el.preload = 'auto'; el.src = URL.createObjectURL(file);
-  await new Promise((res, rej) => { el.onloadedmetadata = res; el.onerror = () => rej(new Error('audio')); });
-  if (!isFinite(el.duration)) { await seekVideo(el, 1e7); await seekVideo(el, 0); }
+  const buffer = await audioCtx.decodeAudioData(await file.arrayBuffer());   // 통째로 읽어 두어 늦지 않게 소리를 낸다
   const gain = audioCtx.createGain(); gain.gain.value = 0;
-  audioCtx.createMediaElementSource(el).connect(gain);
   gain.connect(audioCtx.destination); gain.connect(recDest);
   commit();
-  const b = { id: uid++, name: file.name, dur: el.duration, volume: 0.4, start: 0, len: null, offset: 0, loop: true, fadeIn: 0, fadeOut: 2, sample };   // len null: 영상 끝까지
-  bgmEls.set(b.id, { el, gain });
-  if (sample) state.bgm = state.bgm.filter(x => !x.sample);   // 샘플은 한 곡만: 새로 고르면 바뀐다
+  const b = { id: uid++, name: file.name, dur: buffer.duration, volume: 0.4, start: 0, len: null, offset: 0, loop: true, fadeIn: 0, fadeOut: 2, sample };   // len null: 영상 끝까지
+  bgmEls.set(b.id, { buffer, gain, src: null, t0: 0, pos0: 0, loop: true });
+  b.start = placeMusic();
   state.bgm.push(b);
   renderBgm(); showTab('bgm');
+}
+// 새 음악이 시작할 자리를 정한다. 영상 끝까지 자동으로 깔린 곡은 그 자리에서 끊어 서로 겹치지 않게 한다
+function placeMusic() {
+  const total = totalDur(), auto = state.bgm.filter(x => x.len === null);
+  let at;
+  if (!state.bgm.length) return state.time > 0.3 && state.time < total - 0.3 ? state.time : 0;
+  if (state.time > 0.3 && state.time < total - 0.3 && !state.bgm.some(x => Math.abs(x.start - state.time) < 0.3)) at = state.time;
+  else if (auto.length) {
+    const a = auto[auto.length - 1];
+    at = a.start + a.dur - a.offset;
+    if (total && at > total - 1) at = (a.start + total) / 2;     // 곡이 영상보다 길면 반씩 나눈다
+  } else {
+    at = Math.max(...state.bgm.map(x => x.start + bgmLen(x)));
+    if (total && at > total - 0.3) at = 0;
+  }
+  for (const a of auto) if (at - a.start >= 0.3) a.len = Math.min(bgmLen(a), at - a.start);
+  return at;
 }
 function renderBgm() {
   $('#bgmList').innerHTML = state.bgm.map(b => `<div class="card" data-bgm="${b.id}">
@@ -1083,20 +1139,27 @@ function bgmGain(b, t) {
 }
 function syncBgm() {
   if (state.playing) stopPreview();
-  for (const [id, { el, gain }] of bgmEls) {
+  for (const [id, a] of bgmEls) {
     const b = state.bgm.find(x => x.id === id), t = state.time, p = b ? t - b.start : -1;
-    if (!b || !state.playing || p < 0 || p >= bgmLen(b)) { if (!el.paused) el.pause(); gain.gain.value = 0; continue; }
-    el.loop = b.loop;
+    if (!b || !state.playing || p < 0 || p >= bgmLen(b)) { stopBgm(a); continue; }
+    if (!a.src && switching) continue;      // 첫 화면이 준비된 뒤 같이 시작
     const pos = b.loop ? (b.offset + p) % b.dur : b.offset + p;
-    if (el.paused) {
-      if (switching) continue;            // 첫 화면이 준비된 뒤 같이 시작
-      el.currentTime = pos; el.play().catch(() => {});
-    } else if (!el.seeking) {
-      let diff = Math.abs(el.currentTime - pos); if (b.loop) diff = Math.min(diff, b.dur - diff);
-      if (diff > 0.3) el.currentTime = pos;
+    if (a.src) {
+      const now = a.pos0 + audioCtx.currentTime - a.t0;
+      let diff = Math.abs((b.loop ? now % b.dur : now) - pos); if (b.loop) diff = Math.min(diff, b.dur - diff);
+      if (diff > 0.3 || a.loop !== b.loop) stopBgm(a);      // 화면과 어긋나면 다시 맞춘다
     }
-    gain.gain.value = bgmGain(b, t);
+    if (!a.src && audioCtx.state === 'running') {
+      a.src = audioCtx.createBufferSource(); a.src.buffer = a.buffer; a.src.loop = a.loop = b.loop;
+      a.src.connect(a.gain); a.t0 = audioCtx.currentTime; a.pos0 = pos;
+      a.src.start(0, Math.min(pos, b.dur));
+    }
+    a.gain.gain.value = bgmGain(b, t);
   }
+}
+function stopBgm(a) {
+  a.gain.gain.value = 0;
+  if (a.src) { a.src.stop(); a.src.disconnect(); a.src = null; }
 }
 $('#bgmDrop').onclick = () => $('#bgmIn').click();
 $('#bgmIn').onchange = e => { importFiles([...e.target.files]); e.target.value = ''; };
@@ -1202,8 +1265,8 @@ $('#sampleList').addEventListener('click', async e => {
     samplePlayer.src = f.url; samplePlayer.play().catch(() => {});
   } else if (use !== undefined) {
     stopPreview();
-    const f = await sampleFile(+use);
-    await loadBgm(f, true);
+    const btn = e.target; btn.disabled = true; btn.textContent = '…';   // 처음엔 곡을 만드는 데 1~2초 걸린다
+    try { await loadBgm(await sampleFile(+use), true); } finally { btn.disabled = false; btn.textContent = '+'; }
   }
 });
 renderSamples();
@@ -1323,10 +1386,28 @@ canvas.addEventListener('mousedown', e => {
   const tc = shownText();
   if (tc) { const d = textDelPos(); if (Math.hypot(mx - d.x, my - d.y) < handleSize() * 1.2) { e.preventDefault(); deleteText(tc); return; } }
   const grip = onHandle(mx, my), b = textBox;
-  if (!grip && b && mx > b.x && mx < b.x + b.w && my > b.y && my < b.y + b.h) {   // 자막 누르기
+  const sizing = onTextHandle(mx, my);
+  if (!grip && (sizing || onText(mx, my))) {   // 자막: 누르면 선택, 끌면 이동, 모서리를 끌면 크기
     const c = state.clips.find(x => x.id === b.id);
     e.preventDefault(); state.selected = c.id; selectText(c); refreshAll();
     $('#textIn').scrollIntoView({ block: 'center' });
+    const before = snap(), t = c.text, size0 = t.size, d0 = Math.hypot(mx - b.cx, my - b.cy) || 1;
+    let moved = false;
+    const move = ev => {
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return;
+      const [x, y] = canvasPoint(ev);
+      if (!moved) { moved = true; t.px = b.cx / canvas.width; t.py = b.cy / canvas.height; }
+      if (sizing) t.size = Math.round(clamp(size0 * Math.hypot(x - b.cx, y - b.cy) / d0, 16, 400));
+      else {
+        t.px = clamp((b.cx + x - mx) / canvas.width, 0, 1); t.py = clamp((b.cy + y - my) / canvas.height, 0, 1);
+        if (Math.abs(t.px - .5) < .012) t.px = .5;      // 가운데에 살짝 붙는다
+      }
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+      if (moved) { undoStack.push(before); redoStack.length = 0; refreshAll(); $('#textIn').scrollIntoView({ block: 'center' }); }
+    };
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
     return;
   }
   state.selText = null;
@@ -1352,19 +1433,26 @@ canvas.addEventListener('mousedown', e => {
   };
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 });
+canvas.addEventListener('dblclick', e => {
+  if (state.exporting || !onText(...canvasPoint(e))) return;
+  e.preventDefault(); openTextEdit(state.clips.find(c => c.id === textBox.id));
+});
 canvas.addEventListener('mousemove', e => {
   const [mx, my] = canvasPoint(e);
+  if (onTextHandle(mx, my)) { canvas.style.cursor = 'nwse-resize'; return; }
+  if (onText(mx, my)) { canvas.style.cursor = 'move'; return; }
   const grip = onHandle(mx, my);
   canvas.style.cursor = grip ? (grip.kind === 'rotate' ? 'grab' : 'nwse-resize') : stickerAt(mx, my) ? 'move' : '';
 });
 let wheelTimer = 0;
 canvas.addEventListener('wheel', e => {
-  const s = selSticker(); if (!s || state.exporting) return;
+  const tc = shownText(), s = tc ? tc.text : selSticker(); if (!s || state.exporting) return;
   e.preventDefault();
   if (!wheelTimer) commit();              // 연속으로 굴린 것은 실행취소 한 번
   clearTimeout(wheelTimer);
-  wheelTimer = setTimeout(() => { wheelTimer = 0; renderStickers(); }, 500);
-  setSize(s, s.size * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
+  wheelTimer = setTimeout(() => { wheelTimer = 0; tc ? renderInspector() : renderStickers(); }, 500);
+  const next = s.size * (e.deltaY < 0 ? 1.08 : 1 / 1.08);
+  if (tc) s.size = clamp(next > s.size ? Math.ceil(next) : Math.floor(next), 16, 400); else setSize(s, next);
 }, { passive: false });
 renderBgm(); renderStickers();
 
