@@ -25,6 +25,11 @@
   #app { display: grid; height: 100%; grid-template-rows: 48px 1fr 240px; grid-template-columns: 300px minmax(0,1fr) 290px;
     grid-template-areas: "top top top" "media view insp" "tl tl tl"; }
   header { grid-area: top; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .subhead { margin: 10px 12px 4px; color: var(--muted); font-size: 11px; }
+  .sample { display: grid; grid-template-columns: 26px 1fr 34px 34px; gap: 6px; align-items: center; margin: 4px 10px; padding: 5px 6px; background: var(--panel2); border-radius: 6px; }
+  .sample small { display: block; color: var(--muted); font-size: 11px; }
+  .sample button { padding: 4px 0; background: var(--bg); }
+  .sicon { font-size: 18px; text-align: center; }
   header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 700; }
   header .sp { flex: 1; }
   .panel { background: var(--panel); overflow: auto; }
@@ -143,8 +148,12 @@
       <div id="mediaList"></div>
     </div>
     <div data-pane="bgm" hidden>
+      <div class="subhead">샘플 음악 (▶ 미리 듣기 · + 넣기)</div>
+      <div id="sampleList"></div>
+      <div class="subhead">내 음악</div>
       <div id="bgmDrop" class="dropbox">🎵 클릭하거나 음악 파일을<br>여기로 끌어다 놓으세요<br><small>MP3 · WAV · M4A · OGG</small></div>
       <input type="file" id="bgmIn" accept="audio/*" multiple hidden>
+      <div class="subhead">영상에 넣은 음악</div>
       <div id="bgmList"></div>
     </div>
     <div data-pane="emoji" hidden><div id="stickerPane"></div></div>
@@ -407,12 +416,11 @@ function render() {
   const W = canvas.width, H = canvas.height;
   ctx.globalAlpha = 1; ctx.filter = 'none';
   ctx.fillStyle = state.bg.color; ctx.fillRect(0, 0, W, H);
-  drawStickers('back');
   if (!state.clips.length) {
     ctx.fillStyle = '#555'; ctx.font = `${Math.round(H / 24)}px "Malgun Gothic", sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('영상을 불러오세요', W / 2, H / 2);
-    drawStickers('front');
+    drawStickers();
     return;
   }
   let i, local;
@@ -434,7 +442,7 @@ function render() {
     ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
     ctx.restore();
   }
-  drawStickers('front');
+  drawStickers();
   drawText(c, local);
   ctx.globalAlpha = 1;
 }
@@ -819,7 +827,7 @@ function showRangeValue(el, v) { if (el.type === 'range') el.nextElementSibling.
 
 // ---------- 배경음악 ----------
 const bgmEls = new Map();   // id -> { el, gain }
-async function loadBgm(file) {
+async function loadBgm(file, sample = false) {
   ensureAudio();
   const el = new Audio(); el.preload = 'auto'; el.src = URL.createObjectURL(file);
   await new Promise((res, rej) => { el.onloadedmetadata = res; el.onerror = () => rej(new Error('audio')); });
@@ -828,8 +836,9 @@ async function loadBgm(file) {
   audioCtx.createMediaElementSource(el).connect(gain);
   gain.connect(audioCtx.destination); gain.connect(recDest);
   commit();
-  const b = { id: uid++, name: file.name, dur: el.duration, volume: 0.4, start: 0, loop: true, fadeIn: 0, fadeOut: 2 };
+  const b = { id: uid++, name: file.name, dur: el.duration, volume: 0.4, start: 0, loop: true, fadeIn: 0, fadeOut: 2, sample };
   bgmEls.set(b.id, { el, gain });
+  if (sample) state.bgm = state.bgm.filter(x => !x.sample);   // 샘플은 한 곡만: 새로 고르면 바뀐다
   state.bgm.push(b);
   renderBgm(); showTab('bgm');
 }
@@ -852,6 +861,7 @@ function bgmGain(b, t) {
   return g;
 }
 function syncBgm() {
+  if (state.playing) stopPreview();
   for (const [id, { el, gain }] of bgmEls) {
     const b = state.bgm.find(x => x.id === id), t = state.time, p = b ? t - b.start : -1;
     if (!b || !state.playing || p < 0 || (!b.loop && p >= b.dur)) { if (!el.paused) el.pause(); gain.gain.value = 0; continue; }
@@ -880,22 +890,110 @@ $('#bgmList').addEventListener('click', e => {
   commit(); state.bgm = state.bgm.filter(b => b.id !== id); renderBgm();
 });
 
+// ---------- 배경음악 샘플 (브라우저가 직접 연주해 만드는 자체 제작 곡) ----------
+// mel: 8분음표 32칸(4마디), 숫자는 음계 단, '.'은 쉼. chords: 마디별 으뜸음 단
+const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
+const SAMPLES = [
+  { name: '신나는 하루', desc: '밝고 경쾌함', icon: '☀️', bpm: 124, root: 60, scale: MAJ, lead: 'pluck', drums: 'pop', bass: 2, chords: [0, 4, 5, 3], mel: '4 . 4 5 4 2 . 0 1 . 1 2 4 . 1 . 2 . 2 4 5 . 4 2 3 . 5 4 3 2 1 .' },
+  { name: '잔잔한 오후', desc: '차분한 피아노', icon: '☕', bpm: 76, root: 60, scale: MAJ, lead: 'piano', drums: '', bass: 1, arp: true, chords: [0, 5, 3, 4], mel: '4 . . . 2 . 4 . 5 . . . 4 . 2 . 3 . . . 5 . 7 . 6 . 4 . 4 . . .' },
+  { name: '귀여운 산책', desc: '통통 튀는 느낌', icon: '🐣', bpm: 108, root: 65, scale: MAJ, lead: 'bell', drums: 'light', bass: 2, chords: [0, 3, 1, 4], mel: '0 2 4 . 7 . 4 . 5 . 3 . 5 3 . . 1 3 5 . 8 . 5 . 6 . 4 . 4 1 . .' },
+  { name: '모험의 시작', desc: '힘차고 씩씩함', icon: '🚀', bpm: 132, root: 57, scale: MIN, lead: 'brass', drums: 'pop', bass: 4, pad: true, chords: [0, 5, 2, 6], mel: '0 . 0 2 4 . . . 5 . 4 . 2 . . . 4 . 4 5 6 . 4 . 6 . 5 4 3 . 1 .' },
+  { name: '밤하늘의 꿈', desc: '신비롭고 은은함', icon: '🌙', bpm: 68, root: 62, scale: MAJ, lead: 'bell', drums: '', bass: 1, pad: true, arp: true, chords: [0, 2, 3, 0], mel: '7 . . . . . 6 . 4 . . . . . . . 5 . . . 7 . . . 4 . . . 2 . . .' },
+  { name: '응원 행진곡', desc: '운동회·발표회', icon: '🎉', bpm: 116, root: 60, scale: MAJ, lead: 'brass', drums: 'march', bass: 4, chords: [0, 3, 4, 0], mel: '0 0 . 0 2 . 4 . 5 5 . 5 7 . 5 . 6 . 6 5 4 . 1 . 2 . 4 . 7 . . .' },
+];
+async function renderSample(s) {
+  const sr = 44100, e8 = 30 / s.bpm, bar = e8 * 8, loop = bar * 8, tail = 2;
+  const oc = new OfflineAudioContext(1, Math.ceil((loop + tail) * sr), sr);
+  const hz = (deg, oct = 0) => 440 * Math.pow(2, (s.root - 69 + s.scale[((deg % 7) + 7) % 7] + 12 * (Math.floor(deg / 7) + oct)) / 12);
+  const osc = (f, t, d, vol, type = 'sine', attack = 0.006) => {
+    const o = oc.createOscillator(), g = oc.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0005, t + Math.max(attack + 0.02, d));
+    o.connect(g); g.connect(oc.destination); o.start(t); o.stop(t + d + 0.1);
+  };
+  const noiseBuf = oc.createBuffer(1, sr / 2, sr), nd = noiseBuf.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const noise = (t, d, vol, hp) => {
+    const n = oc.createBufferSource(), f = oc.createBiquadFilter(), g = oc.createGain();
+    n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + d);
+    n.connect(f); f.connect(g); g.connect(oc.destination); n.start(t); n.stop(t + d);
+  };
+  const kick = t => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.25); o.connect(g); g.connect(oc.destination); o.start(t); o.stop(t + 0.3); };
+  const lead = (f, t) => {
+    if (s.lead === 'piano') { osc(f, t, 1.6, .22, 'triangle'); osc(f * 2, t, .9, .06); osc(f * 3, t, .5, .02); }
+    else if (s.lead === 'bell') { osc(f * 2, t, 1.3, .15); osc(f * 4, t, .7, .06); osc(f * 5.4, t, .3, .03); }
+    else if (s.lead === 'brass') { osc(f, t, e8 * 2.2, .09, 'sawtooth', .03); osc(f * 1.004, t, e8 * 2.2, .07, 'sawtooth', .03); osc(f, t, e8 * 2, .12, 'triangle', .02); }
+    else { osc(f * 2, t, .4, .13, 'triangle'); osc(f, t, .55, .16, 'triangle'); }
+  };
+  const mel = s.mel.split(' ');
+  for (let b = 0; b < 8; b++) {
+    const t0 = b * bar, c = s.chords[b % 4];
+    if (s.pad || s.arp === undefined) for (const n of [0, 2, 4]) s.pad ? osc(hz(c + n), t0, bar * 1.15, .07, 'triangle', bar * .3) : [2, 6].forEach(k => osc(hz(c + n), t0 + k * e8, e8 * 1.6, .06, 'triangle'));
+    if (s.arp) [0, 2, 4, 7, 4, 2, 4, 2].forEach((n, k) => osc(hz(c + n, -1), t0 + k * e8, .9, .1, 'triangle'));
+    for (let k = 0; k < s.bass; k++) osc(hz(c, -2), t0 + k * bar / s.bass, bar / s.bass * .95, .3, 'triangle');
+    for (let k = 0; k < 8; k++) {
+      const t = t0 + k * e8, m = mel[(b % 4) * 8 + k];
+      if (m !== '.') { lead(hz(+m), t); if (b >= 4 && k % 4 === 0) osc(hz(+m + 2), t, e8 * 2, .06, 'triangle'); }   // 두 번째 반복엔 화음
+      if (s.drums === 'pop') { if (k % 4 === 0) kick(t); if (k % 4 === 2) noise(t, .16, .2, 1500); noise(t, .05, .07, 7000); }
+      else if (s.drums === 'light') { if (k % 4 === 0) kick(t); if (k % 2 === 1) noise(t, .04, .08, 6000); }
+      else if (s.drums === 'march') { if (k % 4 === 0) kick(t); noise(t, .1, k % 2 ? .07 : .16, 1800); if (k === 7) noise(t + e8 / 2, .08, .1, 1800); }
+    }
+  }
+  // 끝의 여운을 앞부분에 겹쳐서 반복해도 끊기지 않게 한다
+  const src = (await oc.startRendering()).getChannelData(0), n = Math.round(loop * sr), out = src.slice(0, n);
+  for (let i = n; i < src.length; i++) out[i - n] += src[i];
+  let peak = 0; for (const v of out) peak = Math.max(peak, Math.abs(v));
+  const dv = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, x) => [...x].forEach((ch, i) => dv.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, 'data'); dv.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, out[i] / peak * 0.85 * 32767, true);
+  return new File([dv.buffer], `${s.name}.wav`, { type: 'audio/wav' });
+}
+const sampleFiles = new Map(), samplePlayer = new Audio();
+let previewIdx = -1;
+samplePlayer.volume = 0.6;
+function sampleFile(i) {
+  if (!sampleFiles.has(i)) sampleFiles.set(i, renderSample(SAMPLES[i]).then(f => { f.url = URL.createObjectURL(f); return f; }));
+  return sampleFiles.get(i);
+}
+function renderSamples() {
+  $('#sampleList').innerHTML = SAMPLES.map((s, i) => `<div class="sample"><span class="sicon">${s.icon}</span><div><b>${s.name}</b><small>${s.desc}</small></div>
+    <button data-hear="${i}" aria-label="${s.name} ${i === previewIdx ? '멈추기' : '미리 듣기'}">${i === previewIdx ? '⏸' : '▶'}</button><button data-use="${i}" aria-label="${s.name} 넣기">+</button></div>`).join('');
+}
+function stopPreview() { if (previewIdx < 0) return; samplePlayer.pause(); previewIdx = -1; renderSamples(); }
+samplePlayer.onended = stopPreview;
+$('#sampleList').addEventListener('click', async e => {
+  const { hear, use } = e.target.dataset;
+  if (hear !== undefined) {
+    const i = +hear, again = previewIdx === i;
+    stopPreview(); if (again) return;
+    pause(); previewIdx = i; renderSamples();
+    const f = await sampleFile(i); if (previewIdx !== i) return;
+    samplePlayer.src = f.url; samplePlayer.play().catch(() => {});
+  } else if (use !== undefined) {
+    stopPreview();
+    const f = await sampleFile(+use);
+    await loadBgm(f, true);
+  }
+});
+renderSamples();
+
 // ---------- 배경 이모지 ----------
 const stickerEmojis = [...new Intl.Segmenter().segment(EMOJIS)].map(x => x.segment);
 const selSticker = () => state.stickers.find(s => s.id === state.selSticker);
-let newLayer = 'back', lastEmoji = '⭐';
-// 영상이 화면을 다 덮으면 뒤쪽 이모지가 안 보이므로 처음 넣을 때 영상을 조금 줄인다
-function makeRoom() { if (newLayer === 'back' && state.bg.scale === 100 && !state.stickers.some(s => s.layer === 'back')) state.bg.scale = 80; }
-function makeSticker(emoji, x, y, size, anim) { return { id: uid++, emoji, x, y, size, anim, layer: newLayer, opacity: 100 }; }
+let lastEmoji = '⭐';
+function makeSticker(emoji, x, y, size, anim) { return { id: uid++, emoji, x, y, size, anim, opacity: 100 }; }
 function addSticker(emoji) {
-  lastEmoji = emoji; commit(); makeRoom();
+  lastEmoji = emoji; commit();
   const spots = [[.06, .12], [.94, .12], [.06, .88], [.94, .88], [.06, .5], [.94, .5], [.5, .06], [.5, .94]];
   const [x, y] = spots[state.stickers.length % spots.length];
   const s = makeSticker(emoji, x, y, 110, 'float');
   state.stickers.push(s); state.selSticker = s.id; renderStickers();
 }
 function scatterStickers() {
-  commit(); makeRoom();
+  commit();
   for (let i = 0; i < 12; i++) state.stickers.push(makeSticker(lastEmoji, (i + Math.random()) / 12, Math.random(), 60 + Math.round(Math.random() * 70), 'fall'));
   state.selSticker = null; renderStickers();
 }
@@ -903,7 +1001,6 @@ function deleteSticker() {
   commit(); state.stickers = state.stickers.filter(s => s.id !== state.selSticker); state.selSticker = null; renderStickers();
 }
 const ANIMS = [['none', '움직임 없음'], ['float', '둥실둥실'], ['spin', '빙글빙글'], ['pulse', '두근두근'], ['fall', '위에서 떨어지기'], ['rise', '아래에서 올라가기']];
-const LAYERS = [['back', '영상 뒤 (배경)'], ['front', '영상 앞']];
 const options = (list, cur) => list.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('');
 function renderStickers() {
   const s = selSticker();
@@ -911,16 +1008,14 @@ function renderStickers() {
     <div class="card"><div class="name">배경 꾸미기</div>
       <div class="row wide"><label>배경색</label><input type="color" data-g="color" value="${state.bg.color}"></div>
       ${rangeRow('data-g="scale"', '영상 크기', 30, 100, 1, state.bg.scale, '%')}
-      <div class="row wide"><label>넣을 위치</label><select id="newLayer">${options(LAYERS, newLayer)}</select></div>
     </div>
-    <div style="color:var(--muted);font-size:11px">이모지를 누르면 들어가요. 미리보기에서 끌어 옮기세요.</div>
+    <div style="color:var(--muted);font-size:11px">이모지를 누르면 화면 맨 앞에 들어가요. 미리보기에서 끌면 이동, 모서리를 끌거나 마우스 휠을 굴리면 크기가 바뀌어요.</div>
     <div class="emojis">${stickerEmojis.map(e => `<button data-st="${e}">${e}</button>`).join('')}</div>
     <div class="btns"><button data-sact="scatter">${lastEmoji} 12개 흩뿌리기</button><button class="danger" data-sact="clear"${state.stickers.length ? '' : ' disabled'}>모두 지우기</button></div>
     ${s ? `<div class="card"><div class="name">선택한 이모지 ${s.emoji}</div>
-      ${rangeRow('data-s="size"', '크기', 20, 500, 1, s.size, '')}
+      ${rangeRow('data-s="size"', '크기', 20, 1000, 1, s.size, '')}
       ${rangeRow('data-s="opacity"', '진하기', 5, 100, 5, s.opacity, '%')}
       <div class="row wide"><label>움직임</label><select data-s="anim">${options(ANIMS, s.anim)}</select></div>
-      <div class="row wide"><label>위치</label><select data-s="layer">${options(LAYERS, s.layer)}</select></div>
       <button class="danger" data-sact="del">이 이모지 삭제</button></div>` : ''}
     <div class="chips" style="margin-top:8px">${state.stickers.map(x => `<button class="chip${x === s ? ' sel' : ''}" data-chip="${x.id}">${x.emoji}</button>`).join('')}</div>`;
 }
@@ -934,7 +1029,6 @@ $('#stickerPane').addEventListener('click', e => {
 });
 $('#stickerPane').addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'newLayer') { newLayer = el.value; return; }
   const target = el.dataset.g ? state.bg : el.dataset.s ? selSticker() : null; if (!target) return;
   beginLeftEdit();
   const v = inputValue(el); target[el.dataset.g || el.dataset.s] = v; showRangeValue(el, v);
@@ -953,9 +1047,20 @@ function stickerPose(s) {
   }
   return { x, y, rot, size };
 }
-function drawStickers(layer) {
+const handleSize = () => 12 * canvas.width / (canvas.getBoundingClientRect().width || canvas.width);
+const handles = p => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [p.x + a * p.size * .65, p.y + b * p.size * .65]);
+const setSize = (s, v) => { s.size = Math.round(clamp(v, 20, 1000)); };
+function canvasPoint(e) { const r = canvas.getBoundingClientRect(), k = canvas.width / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; }
+function onHandle(mx, my) {
+  const s = selSticker(); if (!s || state.playing) return null;
+  const hs = handleSize();
+  return handles(stickerPose(s)).some(([x, y]) => Math.abs(mx - x) < hs && Math.abs(my - y) < hs) ? s : null;
+}
+function stickerAt(mx, my) {
+  return [...state.stickers].reverse().find(o => { const p = stickerPose(o); return Math.abs(mx - p.x) < p.size * .65 && Math.abs(my - p.y) < p.size * .65; });
+}
+function drawStickers() {
   for (const s of state.stickers) {
-    if (s.layer !== layer) continue;
     const p = stickerPose(s);
     ctx.save();
     ctx.globalAlpha = s.opacity / 100; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
@@ -965,28 +1070,47 @@ function drawStickers(layer) {
     ctx.restore();
     if (s.id === state.selSticker && !state.playing && !state.exporting) {
       ctx.save(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ff7a59'; ctx.lineWidth = canvas.width / 400; ctx.setLineDash([10, 6]);
-      ctx.strokeRect(p.x - p.size * .65, p.y - p.size * .65, p.size * 1.3, p.size * 1.3); ctx.restore();
+      ctx.strokeRect(p.x - p.size * .65, p.y - p.size * .65, p.size * 1.3, p.size * 1.3);
+      ctx.setLineDash([]); ctx.fillStyle = '#fff';
+      const hs = handleSize();
+      for (const [hx, hy] of handles(p)) { ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs); ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs); }
+      ctx.restore();
     }
   }
 }
 canvas.addEventListener('mousedown', e => {
   if (e.button !== 0 || state.exporting) return;
-  const r = canvas.getBoundingClientRect(), k = canvas.width / r.width;
-  const mx = (e.clientX - r.left) * k, my = (e.clientY - r.top) * k;
-  const order = [...state.stickers.filter(s => s.layer === 'back'), ...state.stickers.filter(s => s.layer === 'front')].reverse();
-  const s = order.find(o => { const p = stickerPose(o); return Math.abs(mx - p.x) < p.size * .65 && Math.abs(my - p.y) < p.size * .65; });
+  const r = canvas.getBoundingClientRect(), [mx, my] = canvasPoint(e);
   document.activeElement?.blur();
+  const grip = onHandle(mx, my), s = grip || stickerAt(mx, my);
   state.selSticker = s ? s.id : null; renderStickers();
   if (!s) return;
   e.preventDefault(); showTab('emoji');
-  const before = snap(), ox = s.x, oy = s.y;
-  const move = ev => { s.x = clamp(ox + (ev.clientX - e.clientX) / r.width, 0, 1); s.y = clamp(oy + (ev.clientY - e.clientY) / r.height, 0, 1); };
+  const before = snap(), o = { ...s }, p0 = stickerPose(s), d0 = Math.hypot(mx - p0.x, my - p0.y) || 1;
+  const move = ev => {
+    if (grip) { const [x, y] = canvasPoint(ev); setSize(s, o.size * Math.hypot(x - p0.x, y - p0.y) / d0); }
+    else { s.x = clamp(o.x + (ev.clientX - e.clientX) / r.width, 0, 1); s.y = clamp(o.y + (ev.clientY - e.clientY) / r.height, 0, 1); }
+  };
   const up = () => {
     window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
-    if (s.x !== ox || s.y !== oy) { undoStack.push(before); redoStack.length = 0; updateButtons(); }
+    if (s.x !== o.x || s.y !== o.y || s.size !== o.size) { undoStack.push(before); redoStack.length = 0; updateButtons(); }
+    renderStickers();
   };
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 });
+canvas.addEventListener('mousemove', e => {
+  const [mx, my] = canvasPoint(e);
+  canvas.style.cursor = onHandle(mx, my) ? 'nwse-resize' : stickerAt(mx, my) ? 'move' : '';
+});
+let wheelTimer = 0;
+canvas.addEventListener('wheel', e => {
+  const s = selSticker(); if (!s || state.exporting) return;
+  e.preventDefault();
+  if (!wheelTimer) commit();              // 연속으로 굴린 것은 실행취소 한 번
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => { wheelTimer = 0; renderStickers(); }, 500);
+  setSize(s, s.size * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
+}, { passive: false });
 renderBgm(); renderStickers();
 
 refreshAll();
