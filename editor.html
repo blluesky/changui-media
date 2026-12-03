@@ -132,6 +132,10 @@
   .music .over { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(45deg, rgba(0,0,0,.55) 0 6px, rgba(0,0,0,.3) 6px 12px); pointer-events: none; }
   .music .h { position: absolute; top: 0; bottom: 0; width: 10px; background: rgba(255,255,255,.25); cursor: ew-resize; }
   .music .h:hover { background: var(--accent2); }
+  #textBars { position: absolute; left: 0; right: 0; top: 142px; }
+  .music.ebar.tbar { background: #3b3f7a; }
+  .music.ebar.tbar:not(.sel) { border-color: #6a70d0; }
+  .row input { min-width: 0; }
   #emojiBars { position: absolute; left: 0; right: 0; }
   .music.ebar { height: 26px; background: #6b4a1f; border-color: #b07a2f; }
   .music.ebar.sel { border-color: var(--accent2); }
@@ -212,6 +216,7 @@
       <div id="tlInner">
         <div id="ruler"></div>
         <div id="track"></div>
+        <div id="textBars"></div>
         <div id="music"></div>
         <div id="emojiBars"></div>
         <div id="playhead"></div>
@@ -472,7 +477,7 @@ function render() {
     ctx.restore();
   }
   drawStickers();
-  drawText(c, local);
+  drawTexts();
   ctx.globalAlpha = 1;
 }
 
@@ -520,9 +525,27 @@ function applyClipAnim(c, local, W, H) {
   ctx.globalAlpha *= alpha;
 }
 function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
-let textBox = null;   // 지금 화면에 그려진 자막의 자리
+let textBox = null, textBoxes = [];   // 고른 자막의 자리, 지금 화면에 그려진 모든 자막의 자리
+// 자막이 나오는 시간 (영상 전체 기준). 길이를 정하지 않았으면 클립과 같다
+function textTime(c) {
+  const st = starts()[state.clips.indexOf(c)], d = clipDur(c), T = c.text, rel = T.start ?? 0;
+  const s = Math.max(0, st + rel), len = T.len ?? Math.max(0.3, d - rel);
+  return { s, e: s + len, len, st, inside: s >= st - 0.001 && s + len <= st + d + 0.001 };
+}
+function textOn(c) {
+  const { s, e } = textTime(c), t = state.time, total = totalDur();
+  return t >= s - 1e-6 && (t < e - 1e-6 || (t >= total - 0.001 && e >= total - 0.001));
+}
+function drawTexts() {
+  textBox = null; textBoxes = [];
+  for (const c of state.clips) {
+    if (!c.text.content.trim() || !textOn(c)) continue;
+    const k = textTime(c);
+    ctx.globalAlpha = k.inside ? fadeAlpha(c, state.time - k.st) : 1;   // 클립 밖까지 이어지는 자막은 클립과 함께 흐려지지 않는다
+    drawText(c, state.time - k.s);
+  }
+}
 function drawText(c, local) {
-  textBox = null;
   const T = { ...TEXT_BASE, ...c.text }, picked = state.selText === c.id && !state.playing && !state.exporting;
   if (!T.content.trim()) return;
   const editing = picked && textEdit && textEdit.id === c.id;
@@ -559,7 +582,8 @@ function drawText(c, local) {
     ctx.shadowColor = 'transparent';
   });
   const tw = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 0.9, th = blockH + size * 0.4;
-  textBox = { id: c.id, x: cx - tw / 2, y: cy - th / 2, w: tw, h: th, cx, cy, font: size };
+  const box = { id: c.id, x: cx - tw / 2, y: cy - th / 2, w: tw, h: th, cx, cy, font: size };
+  textBoxes.push(box); if (state.selText === c.id) textBox = box;
   ctx.restore();
   if (picked && !editing) {
     const u = handleSize(), b = textBox, d = textDelPos();
@@ -580,7 +604,8 @@ function textDelPos() {
 }
 // 자막이 선택되어 있고 화면에도 보일 때만 그 클립을 돌려준다
 const textHandles = () => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => [textBox.x + a * textBox.w, textBox.y + b * textBox.h]);
-const onText = (x, y) => textBox && x > textBox.x && x < textBox.x + textBox.w && y > textBox.y && y < textBox.y + textBox.h;
+const inBox = (b, x, y) => b && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
+const onText = (x, y) => inBox(textBox, x, y) ? textBox : [...textBoxes].reverse().find(b => inBox(b, x, y));
 function onTextHandle(x, y) { const u = handleSize(); return shownText() && textHandles().some(p => Math.abs(x - p[0]) < u && Math.abs(y - p[1]) < u); }
 // 화면 위에서 바로 글자 고치기
 let textEdit = null;
@@ -616,18 +641,17 @@ function shownText() { return textBox && textBox.id === state.selText && !state.
 function selectText(c) {
   if (state.playing) pause();
   state.selText = c.id; state.selSticker = null; renderStickers();
-  const cur = clipAt(state.time), i = state.clips.indexOf(c);
-  if (!cur || cur.i !== i) seekTo(starts()[i] + 0.001); else closeMedia();
+  if (!textOn(c)) seekTo(textTime(c).s + 0.001); else closeMedia();
 }
 function deleteText(c) {
   if (!c || !c.text.content) return;
-  commit(); c.text.content = ''; c.text.px = c.text.py = null; state.selText = null; refreshAll();
+  commit(); c.text.content = ''; c.text.px = c.text.py = null; c.text.start = 0; c.text.len = null; state.selText = state.selBar = null; refreshAll();
 }
 
 // ---------- 타임라인 ----------
 function renderTimeline() {
   const pps = state.pps, total = totalDur(), st = starts();
-  const musicEnd = Math.max(0, ...state.bgm.map(b => b.start + bgmLen(b)), ...state.stickers.map(s => s.start + stickerLen(s)));
+  const musicEnd = Math.max(0, ...state.bgm.map(b => b.start + bgmLen(b)), ...state.stickers.map(s => s.start + stickerLen(s)), ...state.clips.filter(c => c.text.content.trim()).map(c => textTime(c).e));
   const width = Math.max($('#tlScroll').clientWidth, Math.max(total, musicEnd) * pps + 300);
   $('#tlInner').style.width = width + 'px';
   // 눈금
@@ -731,11 +755,20 @@ $('#tlInner').addEventListener('mousedown', e => {
 // ---------- 편집 명령 ----------
 function splitAtPlayhead() {
   if (!state.clips.length) return;
-  const a = clipAt(state.time), c = state.clips[a.i], d = clipDur(c);
+  const a = clipAt(state.time), c = state.clips[a.i], d = clipDur(c), T = c.text, rel = T.start ?? 0, tl = T.len ?? null;
   if (a.local < 0.05 || a.local > d - 0.05) return;
   commit(); pause();
   const cut = c.in + a.local * c.speed;
   const c2 = JSON.parse(JSON.stringify(c)); c2.id = uid++; c2.in = cut; c2.fadeIn = 0; c2.anim.in = 'none';
+  // 길이를 정한 자막은 자른 자리에 맞춰 나눈다
+  if (rel >= a.local) { c.text.content = ''; c.text.start = 0; c.text.len = null; c2.text.start = rel - a.local; }
+  else {
+    c2.text.start = 0;
+    if (tl !== null) {
+      const left = rel + tl - a.local;
+      if (left <= 0.01) { c2.text.content = ''; c2.text.len = null; } else { c.text.len = a.local - rel; c2.text.len = left; }
+    }
+  }
   c.out = cut; c.fadeOut = 0; c.anim.out = 'none';
   state.clips.splice(a.i + 1, 0, c2); state.selected = c2.id;
   refreshAll(); seekTo(state.time);
@@ -808,6 +841,9 @@ function renderInspector() {
     <div class="sec"><h3>자막 / 글맵시</h3>
       <textarea data-k="text.content" id="textIn" rows="2" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:5px;color:inherit;font:inherit;font-family:'Malgun Gothic','Segoe UI Emoji',sans-serif;padding:4px 6px;resize:vertical" placeholder="자막을 입력하세요 (줄바꿈 가능)">${escapeHtml(T.content)}</textarea>
       <div style="color:var(--muted);font-size:11px;margin-top:4px">화면의 자막: 끌면 이동 · 모서리나 휠로 크기 · 두 번 누르면 수정</div>
+      <div class="row" style="margin-top:6px"><label>나오는 때</label><input type="number" data-k="text.start" min="0" step="0.5" value="${textTime(c).s.toFixed(1)}"><span class="val">초</span></div>
+      <div class="row"><label>길이</label><input type="number" data-k="text.len" min="0.3" step="0.5" value="${textTime(c).len.toFixed(1)}"><span class="val">초</span></div>
+      <div class="btns"><button data-act="fittext">클립 길이에 맞추기</button></div>
       <div class="btns" style="margin-top:4px"><button data-act="deltext" class="danger">🗑 자막 삭제</button><button data-act="emoji">😀 이모티콘 ${emojiOpen ? '▲' : '▼'}</button></div>
       ${emojiOpen ? `<div class="emojis">${[...new Intl.Segmenter().segment(EMOJIS)].map(x => `<button data-emoji="${x.segment}">${x.segment}</button>`).join('')}</div>` : ''}
       <div style="margin-top:10px;color:var(--muted);font-size:11px">글맵시 스타일 (클릭하면 적용)</div>
@@ -838,6 +874,12 @@ $('#inspBody').addEventListener('input', e => {
   let v = e.target.value;
   if (e.target.type === 'range' || k === 'speed') v = +v;
   if (e.target.type === 'checkbox') v = e.target.checked;
+  if (k === 'text.start' || k === 'text.len') {
+    v = +v; if (isNaN(v) || e.target.value === '') return;
+    const o = textTime(c);
+    if (k === 'text.start') { c.text.start = Math.max(0, v) - o.st; c.text.len = o.len; } else c.text.len = clamp(v, 0.3, 36000);
+    renderTimeline(); return;
+  }
   if (k === 'dur') {
     v = +v; if (isNaN(v)) return;
     c.out = c.in + clamp(v, 0.5, 3600);
@@ -864,6 +906,7 @@ $('#inspBody').addEventListener('click', e => {
   const c = selClip(); if (!c) return;
   if (btn.dataset.act === 'resetfx') { commit(); c.fx = { brightness: 100, contrast: 100, saturate: 100, grayscale: 0, blur: 0 }; renderInspector(); }
   else if (btn.dataset.act === 'deltext') deleteText(c);
+  else if (btn.dataset.act === 'fittext') { commit(); c.text.start = 0; c.text.len = null; refreshAll(); }
   else if (btn.dataset.act === 'playclip') { pause(); seekTo(starts()[state.clips.indexOf(c)]); play(); }
   else if (btn.dataset.act === 'emoji') { const keep = caretPos; emojiOpen = !emojiOpen; renderInspector(); caretPos = keep; }
   else if (btn.dataset.emoji) {
@@ -877,7 +920,7 @@ $('#inspBody').addEventListener('click', e => {
   else if (btn.dataset.preset) {
     commit();
     const t = c.text;
-    c.text = { ...TEXT_BASE, ...PRESETS[+btn.dataset.preset].s, content: t.content, size: t.size, pos: t.pos, px: t.px, py: t.py, anim: t.anim };
+    c.text = { ...TEXT_BASE, ...PRESETS[+btn.dataset.preset].s, content: t.content, size: t.size, pos: t.pos, px: t.px, py: t.py, anim: t.anim, start: t.start ?? 0, len: t.len ?? null };
     if (!c.text.content.trim()) c.text.content = '자막을 입력하세요 ✨';
     renderInspector(); renderTimeline();
   }
@@ -1355,7 +1398,7 @@ $('#startBtn').onclick = () => seekTo(0);
 $('#endBtn').onclick = () => seekTo(totalDur());
 $('#splitBtn').onclick = splitAtPlayhead;
 $('#addMusicBtn').onclick = () => { showTab('bgm'); $('#media').scrollTop = 0; };
-$('#delBtn').onclick = () => selMusic() ? deleteMusic() : selBarItems().length ? deleteBar() : selSticker() ? deleteSticker() : deleteSelected();
+$('#delBtn').onclick = () => selMusic() ? deleteMusic() : selBarText() ? deleteText(selBarText()) : selBarItems().length ? deleteBar() : selSticker() ? deleteSticker() : deleteSelected();
 $('#dupBtn').onclick = duplicateSelected;
 $('#undoBtn').onclick = undo;
 $('#redoBtn').onclick = redo;
@@ -1378,7 +1421,7 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (k === 's') splitAtPlayhead();
-  else if (k === 'delete' || k === 'backspace') selMusic() ? deleteMusic() : selBarItems().length ? deleteBar() : shownText() ? deleteText(shownText()) : selSticker() ? deleteSticker() : deleteSelected();
+  else if (k === 'delete' || k === 'backspace') selMusic() ? deleteMusic() : selBarText() ? deleteText(selBarText()) : selBarItems().length ? deleteBar() : shownText() ? deleteText(shownText()) : selSticker() ? deleteSticker() : deleteSelected();
   else if (k === 'arrowleft') { e.preventDefault(); seekTo(state.time - (e.shiftKey ? 1 : 1 / 30)); }
   else if (k === 'arrowright') { e.preventDefault(); seekTo(state.time + (e.shiftKey ? 1 : 1 / 30)); }
   else if (k === 'home') seekTo(0);
@@ -1480,6 +1523,8 @@ function bgmLen(b) {
 }
 function renderMusic() {
   const pps = state.pps, total = totalDur();
+  renderTextBars();
+  $('#music').style.top = 142 + textRows * 30 + 'px';
   $('#music').innerHTML = state.bgm.map((b, i) => {
     const len = bgmLen(b), over = state.clips.length ? clamp(b.start + len - total, 0, len) : 0;
     return `<div class="music${b.id === state.selBgm ? ' sel' : ''}" data-mid="${b.id}" style="left:${b.start * pps}px;width:${Math.max(22, len * pps)}px;top:${i * 34}px">
@@ -1693,6 +1738,57 @@ function scatterStickers() {
 function deleteSticker() {
   commit(); state.stickers = state.stickers.filter(s => s.id !== state.selSticker); state.selSticker = null; renderStickers();
 }
+// ---------- 타임라인의 자막 막대 ----------
+let textRows = 0;
+const selBarText = () => state.clips.find(c => 't' + c.id === state.selBar && c.text.content.trim());
+function renderTextBars() {
+  const pps = state.pps, total = totalDur(), ends = [];          // 겹치는 자막은 아랫줄로 내린다
+  $('#textBars').innerHTML = state.clips.filter(c => c.text.content.trim()).map(c => ({ c, ...textTime(c) })).sort((a, b) => a.s - b.s).map(({ c, s, e, len }) => {
+    let row = ends.findIndex(x => x <= s + 0.01); if (row < 0) row = ends.length;
+    ends[row] = e;
+    const over = clamp(e - total, 0, len);
+    return `<div class="music ebar tbar${c.id === state.selText || 't' + c.id === state.selBar ? ' sel' : ''}" data-tid="${c.id}" style="left:${s * pps}px;width:${Math.max(22, len * pps)}px;top:${row * 30}px">
+      ${over > 0.01 ? `<div class="over" style="width:${over * pps}px" title="영상이 끝난 뒤라 보이지 않아요"></div>` : ''}
+      <div class="mname">T ${escapeHtml(c.text.content.replace(/\n/g, ' '))} · ${len.toFixed(1)}s</div>
+      <div class="h l" data-mh="l"></div><div class="h r" data-mh="r"></div></div>`;
+  }).join('');
+  textRows = ends.length;
+}
+$('#textBars').addEventListener('mousedown', e => {
+  const el = e.target.closest('.tbar'); if (!el || e.button !== 0 || state.exporting) return;
+  e.stopPropagation(); e.preventDefault(); document.activeElement?.blur();
+  const c = state.clips.find(x => x.id === +el.dataset.tid), kind = e.target.dataset.mh, before = snap();
+  state.selected = c.id; state.selBar = 't' + c.id; selectText(c); refreshAll();
+  $('#textIn').scrollIntoView({ block: 'center' });
+  const x0 = e.clientX, s0 = $('#tlScroll').scrollLeft, o = textTime(c);
+  const edges = [0, totalDur(), state.time, ...starts()];
+  const near = t => { const z = edges.find(v => Math.abs(v - t) * state.pps < 7); return z === undefined ? t : z; };
+  let moved = false;
+  const move = ev => {
+    if (!moved && Math.abs(ev.clientX - x0) < 3) return;
+    moved = true;
+    const dt = (ev.clientX - x0 + $('#tlScroll').scrollLeft - s0) / state.pps;
+    let st = o.s, len = o.len;
+    if (kind === 'r') len = clamp(near(o.e + dt) - o.s, 0.3, 36000);
+    else if (kind === 'l') { st = clamp(near(o.s + dt), 0, o.e - 0.3); len = o.e - st; }
+    else {
+      st = Math.max(0, o.s + dt);
+      const a = near(st), z = near(st + len);
+      st = a !== st ? a : z !== st + len ? Math.max(0, z - len) : st;
+    }
+    c.text.start = st - o.st; c.text.len = len;
+    renderTimeline();
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+    if (!moved) return;
+    undoStack.push(before); redoStack.length = 0;
+    refreshAll(); $('#textIn').scrollIntoView({ block: 'center' });
+    if (!textOn(c)) seekTo(clamp(state.time, textTime(c).s + 0.001, textTime(c).e - 0.01));   // 고른 자막이 화면에 보이게
+  };
+  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+});
+
 // ---------- 타임라인의 이모지 막대 ----------
 const barKey = s => s.group === null ? 's' + s.id : 'g' + s.group;
 const barItems = key => state.stickers.filter(s => barKey(s) === key);
@@ -1709,7 +1805,7 @@ function deleteBar() {
 }
 function renderEmojiBars() {
   const pps = state.pps, total = totalDur(), keys = [...new Set(state.stickers.map(barKey))], cur = selSticker(), on = cur && barKey(cur);
-  $('#emojiBars').style.top = 142 + state.bgm.length * 34 + 'px';
+  $('#emojiBars').style.top = 142 + textRows * 30 + state.bgm.length * 34 + 'px';
   $('#emojiBars').innerHTML = keys.map((key, i) => {
     const list = barItems(key), s = list[0], len = stickerLen(s), over = state.clips.length ? clamp(s.start + len - total, 0, len) : 0;
     return `<div class="music ebar${key === state.selBar || key === on ? ' sel' : ''}" data-key="${key}" style="left:${s.start * pps}px;width:${Math.max(22, len * pps)}px;top:${i * 30}px">
@@ -1717,11 +1813,11 @@ function renderEmojiBars() {
       <div class="mname">${s.emoji}${list.length > 1 ? ' ×' + list.length : ''} · ${len.toFixed(1)}s</div>
       <div class="h l" data-mh="l"></div><div class="h r" data-mh="r"></div></div>`;
   }).join('');
-  $('#tlInner').style.minHeight = 150 + state.bgm.length * 34 + keys.length * 30 + 'px';
+  $('#tlInner').style.minHeight = 150 + textRows * 30 + state.bgm.length * 34 + keys.length * 30 + 'px';
 }
 document.addEventListener('mousedown', e => {
   if (state.selBar === null || e.target.closest?.('.ebar, #delBtn')) return;
-  state.selBar = null; renderEmojiBars();
+  state.selBar = null; renderMusic();
 }, true);
 $('#emojiBars').addEventListener('mousedown', e => {
   const el = e.target.closest('.ebar'); if (!el || e.button !== 0 || state.exporting) return;
@@ -1780,7 +1876,7 @@ function renderStickers() {
       ${s.group !== null && barItems(barKey(s)).length > 1 ? '<div style="color:var(--muted);font-size:11px">흩뿌린 이모지는 시간이 함께 바뀌어요.</div>' : ''}
       <div class="btns"><button data-sact="full">처음부터 끝까지</button><button class="danger" data-sact="del">이 이모지 삭제</button></div></div>` : ''}
     <div class="chips" style="margin-top:8px">${state.stickers.map(x => `<button class="chip${x === s ? ' sel' : ''}" data-chip="${x.id}">${x.emoji}</button>`).join('')}</div>`;
-  renderEmojiBars(); updateButtons();
+  renderMusic(); updateButtons();
 }
 $('#stickerPane').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1864,9 +1960,8 @@ canvas.addEventListener('mousedown', e => {
   document.activeElement?.blur();
   const tc = shownText();
   if (tc) { const d = textDelPos(); if (Math.hypot(mx - d.x, my - d.y) < handleSize() * 1.2) { e.preventDefault(); deleteText(tc); return; } }
-  const grip = onHandle(mx, my), b = textBox;
-  const sizing = onTextHandle(mx, my);
-  if (!grip && (sizing || onText(mx, my))) {   // 자막: 누르면 선택, 끌면 이동, 모서리를 끌면 크기
+  const grip = onHandle(mx, my), sizing = onTextHandle(mx, my), b = sizing ? textBox : onText(mx, my);
+  if (!grip && b) {   // 자막: 누르면 선택, 끌면 이동, 모서리를 끌면 크기
     const c = state.clips.find(x => x.id === b.id);
     e.preventDefault(); state.selected = c.id; selectText(c); refreshAll();
     $('#textIn').scrollIntoView({ block: 'center' });
@@ -1913,8 +2008,8 @@ canvas.addEventListener('mousedown', e => {
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 });
 canvas.addEventListener('dblclick', e => {
-  if (state.exporting || !onText(...canvasPoint(e))) return;
-  e.preventDefault(); openTextEdit(state.clips.find(c => c.id === textBox.id));
+  const hit = !state.exporting && onText(...canvasPoint(e)); if (!hit) return;
+  e.preventDefault(); openTextEdit(state.clips.find(c => c.id === hit.id));
 });
 canvas.addEventListener('mousemove', e => {
   const [mx, my] = canvasPoint(e);
