@@ -16,6 +16,16 @@
   a { color: inherit; }
   a:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
   .btn { display: inline-block; background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; border-radius: 10px; padding: 14px 26px; }
+  nav { display: flex; align-items: center; gap: 18px; }
+  .nav { font-weight: 700; text-decoration: none; }
+  .nav:hover { color: var(--teal); text-decoration: underline; }
+  .comic { background: var(--teal); color: #fff; padding: 64px 0; }
+  .comic .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
+  .comic p { margin: 0 0 24px; opacity: .92; }
+  .comic .btn { background: #fff; color: var(--ink); }
+  .comic .btn:hover { background: var(--sun); }
+  .cuts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #fff; padding: 8px; border-radius: 8px; }
+  .cuts span { aspect-ratio: 7/6; border: 3px solid var(--ink); border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: var(--ink); }
   .btn:hover { background: var(--teal); }
   .hero { display: grid; grid-template-columns: 1fr 1.05fr; gap: 48px; align-items: center; padding-top: 48px; padding-bottom: 80px; }
   h1 { font-size: clamp(36px, 4.4vw, 52px); line-height: 1.18; letter-spacing: -.03em; margin: 0 0 20px; }
@@ -45,11 +55,11 @@
   .how li::marker { font-weight: 800; color: var(--coral); }
   .how .tips { max-width: 680px; margin: 28px 0 32px; color: var(--sub); }
   footer { border-top: 1px solid #e6dcc4; padding: 24px 0; font-size: 14px; color: var(--sub); }
-  @media (max-width: 760px) { .hero, dl { grid-template-columns: minmax(0, 1fr); } .hero { padding-top: 20px; } header .btn { padding: 9px 14px; } }
+  @media (max-width: 760px) { .comic .wrap { grid-template-columns: minmax(0, 1fr); } header .wrap { flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; } .logo { flex: 1 0 100%; } nav { flex: 1; justify-content: space-between; } nav a { white-space: nowrap; } .hero, dl { grid-template-columns: minmax(0, 1fr); } .hero { padding-top: 20px; } header .btn { padding: 9px 14px; } }
 </style>
 </head>
 <body>
-<header><div class="wrap"><span class="logo">🎬 창의미래교육 미디어</span><a class="btn" href="editor.html">편집기 열기</a></div></header>
+<header><div class="wrap"><span class="logo">🎬 창의미래교육 미디어</span><nav><a class="nav" href="comic.html">💬 4컷 만화</a><a class="btn" href="editor.html">편집기 열기</a></nav></div></header>
 <main>
   <section class="wrap hero">
     <div>
@@ -77,6 +87,14 @@
       <div><dt>애니메이션과 색 보정</dt><dd>장면이 들어오고 나가는 움직임과 페이드를 넣고 색감을 조절합니다.</dd></div>
       <div><dt>가로, 세로, 정사각형 저장</dt><dd>쓰임에 맞는 크기를 골라 영상 파일로 내보냅니다.</dd></div>
     </dl>
+  </div></section>
+  <section class="comic"><div class="wrap">
+    <div>
+      <h2>4컷 만화도 만들어요</h2>
+      <p>네 칸에 사진을 넣거나 직접 그리고, 말풍선을 끌어다 놓아 이야기를 완성합니다. 다 만든 만화는 그림 파일(PNG)로 저장해요.</p>
+      <a class="btn" href="comic.html">4컷 만화 만들기</a>
+    </div>
+    <div class="cuts" aria-hidden="true"><span style="background:#cfe0ff">1</span><span style="background:#ffd6c7">2</span><span style="background:#cdeedb">3</span><span style="background:#e8d8ff">4</span></div>
   </div></section>
   <section class="how"><div class="wrap">
     <h2>만드는 순서</h2>

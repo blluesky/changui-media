@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4컷 만화 만들기 · 창의미래교육 미디어</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday creative tool, playful but tidy
+   IDEA a cartoonist's drafting table: a white comic page laid on a bright blue desk
+   PICTURE the live 4-panel page itself, drawn on canvas, edited in place
+   COLOUR white ground, ink #121212, desk blue #2f6bff, bubble yellow #fff3c4
+   TYPE Jua for headings and bubbles + Noto Sans KR for controls
+   LAYOUT laptop: page left, editor card right on the blue desk; phone: title, page, editor */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#13151b);--ink:light-dark(#121212,#eef0f5);--mute:light-dark(#5b606b,#a3a9b6);--line:light-dark(#d5d9e2,#323846);--soft:light-dark(#f2f5fb,#1c2029);--desk:light-dark(#2f6bff,#1a2c66);--acc:light-dark(#2f6bff,#7ea2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px max(3vw,16px)}
+h1{font:400 clamp(30px,4vw,40px)/1.05 Jua,"Noto Sans KR",sans-serif;letter-spacing:-.01em;margin:0;flex:1 1 auto}
+h1 small{display:block;font:400 15px/1.4 "Noto Sans KR",sans-serif;color:var(--mute);margin-top:6px}
+.home{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:var(--mute);font-weight:600;font-size:15px;text-decoration:none}.home:hover{color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:15px}
+button:hover{border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select{min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:15px}
+input[type=text],textarea{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+textarea{resize:vertical;min-height:64px;font-family:Jua,"Noto Sans KR",sans-serif;font-size:18px;line-height:1.35}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.work{background:var(--desk);display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;padding:clamp(16px,3vw,36px) max(3vw,16px);align-items:start}
+.stage{display:flex;flex-direction:column;align-items:center;gap:10px}
+canvas{display:block;width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 14px 0 -6px rgba(0,0,0,.18);touch-action:none;cursor:pointer}
+.tall canvas{max-width:560px}
+.hint{color:#fff;font-size:14px;margin:0;text-align:center}
+.side{display:grid;gap:16px}
+.card{background:var(--bg);border-radius:14px;padding:18px}
+.card h2{font:400 26px/1.1 Jua,sans-serif;margin:0 0 12px}
+.card h3{font-size:15px;margin:18px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lab{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.bub{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;display:grid;gap:8px}
+.bub.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.bub select{flex:1 1 7em}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.prompt{background:var(--soft);border-radius:10px;padding:12px;margin-top:14px;font-size:14px}
+.prompt p{margin:0 0 8px;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#aiCard[hidden]{display:none}
+.over{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px;z-index:9}
+.over[hidden]{display:none}
+.over div{background:var(--bg);border-radius:14px;padding:16px;max-width:min(900px,100%);max-height:100%;overflow:auto;display:grid;gap:10px}
+.over img{max-width:100%;height:auto}
+.modes{display:flex;gap:6px;flex-wrap:wrap;align-self:stretch}
+.modes button{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.5)}
+.modes button[aria-pressed=true]{background:#fff;color:#121212;border-color:#fff}
+.dbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--bg);border-radius:14px;padding:10px 12px;align-self:stretch}
+.dbar[hidden]{display:none}
+.dbar .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dbar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sw{width:34px;min-height:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
+#pcol{width:40px;height:40px;padding:0;border:0;background:none;cursor:pointer}
+.dbar .size{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;flex:1 1 180px}
+.dbar .size input{flex:1}
+.drawing canvas{cursor:crosshair}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){header{padding-bottom:10px}.tools{width:100%}.tools select{flex:1 1 8em}}
+</style>
+</head>
+<body>
+<header>
+  <h1>4컷 만화 만들기<small>칸에 사진을 넣거나 그리기 모드로 직접 그리고, 말풍선을 끌어서 옮기세요. 꼬리 끝 파란 점을 끌면 말하는 사람을 가리켜요.</small></h1>
+  <div class="tools">
+    <a href="index.html" class="home">홈으로</a>
+    <button id="undo" title="되돌리기 (Ctrl+Z)">되돌리기</button>
+    <button id="redo" title="다시 하기 (Ctrl+Y)">다시</button>
+    <select id="layout" aria-label="칸 배치"><option value="2x2">2×2 격자</option><option value="1x4">세로 4칸</option></select>
+    <select id="band" aria-label="제목 띠"><option value="dark">어두운 제목 띠</option><option value="light">밝은 제목 띠</option><option value="none">제목 띠 없음</option></select>
+    <button id="exp" class="main">PNG로 저장</button>
+  </div>
+</header>
+<main class="work" id="work">
+  <div class="stage">
+    <div class="modes" role="group" aria-label="작업 모드"><button id="mEdit" aria-pressed="true">옮기기·편집</button><button id="mDraw" aria-pressed="false">그리기</button></div>
+    <div class="dbar" id="dbar" hidden>
+      <div class="grp" role="group" aria-label="도구"><button data-t="pen" aria-pressed="true">펜</button><button data-t="marker" aria-pressed="false">형광펜</button><button data-t="eraser" aria-pressed="false">지우개</button></div>
+      <div class="grp" id="sws" role="group" aria-label="색"></div>
+      <label class="size" for="psize">굵기 <input type="range" id="psize" min="2" max="48" step="1" value="8"></label>
+      <button id="undo2">한 획 되돌리기</button>
+    </div>
+    <canvas id="cv" aria-label="4컷 만화 편집 화면"></canvas><p class="hint" id="hint">예시 대본이에요. 사진을 칸 위로 끌어다 놓거나, 칸을 선택하고 한 번 더 누르면 사진을 고를 수 있어요.</p></div>
+  <div class="side">
+    <section class="card" id="ins"></section>
+    <section class="card" id="aiCard" hidden>
+      <h2>AI로 대본 만들기</h2>
+      <label class="lab" for="topic">주제</label>
+      <textarea id="topic" rows="2" style="font-family:inherit;font-size:16px">VR 헤드셋 처음 쓰는 법</textarea>
+      <label class="lab" for="tone">분위기</label>
+      <select id="tone" style="width:100%"><option>단계별 사용 설명서</option><option>일상 개그</option><option>따뜻한 이야기</option><option>제품 홍보</option></select>
+      <div class="row" style="margin-top:12px"><button id="gen" class="main">4컷 대본 만들기</button></div>
+      <p class="note" id="aiMsg">제목 띠와 말풍선을 채우고, 칸마다 그림 생성용 프롬프트도 만들어 드려요. 넣은 사진은 그대로 둬요.</p>
+    </section>
+    <section class="card">
+      <h2>작품 관리</h2>
+      <div class="row"><button id="reset">새로 시작</button></div>
+      <p class="note">작업 내용은 이 브라우저에 자동 저장돼요.</p>
+    </section>
+  </div>
+</main>
+<div class="over" id="over" hidden><div><strong>이미지를 길게 누르거나 우클릭해서 저장하세요.</strong><img id="overImg" alt="완성된 4컷 만화"><button id="overX">닫기</button></div></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d'),ins=$('ins');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FONT='Jua,"Noto Sans KR",sans-serif';
+const TINTS=['#cfe0ff','#ffd6c7','#cdeedb','#e8d8ff'];
+const SHAPES=[['speech','말풍선'],['thought','생각 구름'],['shout','외침'],['box','설명 상자']];
+const B=(t,x,y,tx,ty,shape='speech',tail=true,size=1)=>({t,x,y,tx,ty,shape,tail,size});
+const sample=()=>({layout:'2x2',band:'dark',panels:[
+ {title:'1단계: 편안하게 착용하고 전원 켜기',img:null,zoom:1,ox:0,oy:0,prompt:'',bubbles:[B('오른쪽 버튼을 길게\n눌러 전원을 켜요!',.62,.36,.8,.62)]},
+ {title:'1단계: 스트랩 조절하기',img:null,zoom:1,ox:0,oy:0,prompt:'',bubbles:[B('스트랩을 조여 시야를\n선명하게 맞춰주세요!',.66,.72,.5,.5)]},
+ {title:'2단계: 안전 공간(가디언) 설정',img:null,zoom:1,ox:0,oy:0,prompt:'',bubbles:[B('주변 안전 경계를\n바닥에 그려주세요',.68,.4,.5,.5,'box',false,0),B('이쯤이면 되겠지?',.28,.78,.4,.6,'thought')]},
+ {title:'3단계: 콘텐츠 즐기기 시작!',img:null,zoom:1,ox:0,oy:0,prompt:'',bubbles:[B('와, 진짜 눈앞에\n있는 것 같아!',.6,.34,.35,.62,'shout',true,2)]}]});
+const norm=()=>S.panels.forEach(P=>{P.strokes=Array.isArray(P.strokes)?P.strokes:[];P.paper=P.paper==='white'?'white':'tint'});
+const COLS=['#121212','#ffffff','#e63946','#ff8c1a','#ffd60a','#2a9d47','#2f6bff','#8e44ad','#8b5a2b','#f4a3b5'];
+let mode='edit',pen={t:'pen',c:'#121212',s:8},LC={};
+let S=sample(),IMG={},sel={p:0,b:0},hist=[],hi=-1,hits=[],R=[],LW=0,LH=0,drag=null,tmr=0;
+
+function layout(){
+  const m=20,g=16;
+  if(S.layout==='1x4'){const w=900,h=520;LW=m*2+w;LH=m*2+h*4+g*3;R=[0,1,2,3].map(i=>({x:m,y:m+i*(h+g),w,h}))}
+  else{const w=700,h=600;LW=m*2+w*2+g;LH=m*2+h*2+g;R=[0,1,2,3].map(i=>({x:m+(i%2)*(w+g),y:m+(i>>1)*(h+g),w,h}))}
+  if(cv.width!==LW||cv.height!==LH){cv.width=LW;cv.height=LH}
+  $('work').classList.toggle('tall',S.layout==='1x4');
+}
+function rr(p,x,y,w,h,r){r=Math.min(r,w/2,h/2);p.moveTo(x+r,y);p.arcTo(x+w,y,x+w,y+h,r);p.arcTo(x+w,y+h,x,y+h,r);p.arcTo(x,y+h,x,y,r);p.arcTo(x,y,x+w,y,r);p.closePath();return p}
+function wrap(c,text,max){
+  const out=[];
+  for(const para of String(text||' ').split('\n')){
+    let line='';
+    for(const ch of para.split(/(\s+)/)){
+      if(c.measureText(line+ch).width<=max){line+=ch;continue}
+      if(line.trim())out.push(line.trim());line='';
+      for(const k of ch.trim()){if(c.measureText(line+k).width>max&&line){out.push(line);line=''}line+=k}
+    }
+    out.push(line.trim());
+  }
+  return out;
+}
+function geom(c,r,b){
+  const fs=[24,31,40][b.size]??31,lh=fs*1.28;
+  c.font=`${fs}px ${FONT}`;
+  const lines=wrap(c,b.t,r.w*.46),tw=Math.max(20,...lines.map(l=>c.measureText(l).width)),th=lines.length*lh;
+  const k={speech:[tw+fs*1.6,th+fs*1.1],box:[tw+fs*1.2,th+fs*.9],thought:[tw*1.42+fs,th*1.42+fs],shout:[tw*1.5+fs*1.4,th*1.55+fs*1.4]}[b.shape]||[tw+fs*1.6,th+fs*1.1];
+  return{fs,lh,lines,w:k[0],h:k[1],cx:r.x+b.x*r.w,cy:r.y+b.y*r.h,tx:r.x+b.tx*r.w,ty:r.y+b.ty*r.h};
+}
+function shapePath(g,shape){
+  const p=new Path2D(),rx=g.w/2,ry=g.h/2;
+  if(shape==='box')return rr(p,g.cx-rx,g.cy-ry,g.w,g.h,8);
+  if(shape==='speech')return rr(p,g.cx-rx,g.cy-ry,g.w,g.h,Math.min(ry,48));
+  if(shape==='thought'){
+    const n=Math.max(9,Math.round((rx+ry)*Math.PI/55));
+    const pt=a=>[g.cx+rx*Math.cos(a),g.cy+ry*Math.sin(a)];
+    p.moveTo(...pt(0));
+    for(let i=0;i<n;i++){const a0=i/n*Math.PI*2,a1=(i+1)/n*Math.PI*2,am=(a0+a1)/2,[x1,y1]=pt(a1);p.quadraticCurveTo(g.cx+(rx+26)*Math.cos(am),g.cy+(ry+26)*Math.sin(am),x1,y1)}
+    p.closePath();return p;
+  }
+  let s=7;const n=20;
+  for(let i=0;i<n;i++){s=s*16807%2147483647;const a=i/n*Math.PI*2,f=i%2?.86:1.12+(s%100)/700;const x=g.cx+rx*f*Math.cos(a),y=g.cy+ry*f*Math.sin(a);i?p.lineTo(x,y):p.moveTo(x,y)}
+  p.closePath();return p;
+}
+function drawBubble(c,g,b){
+  const fill=b.shape==='box'?'#fff3c4':'#ffffff',sh=shapePath(g,b.shape);
+  c.lineJoin='round';c.strokeStyle='#121212';c.fillStyle=fill;c.lineWidth=8;
+  const dx=g.tx-g.cx,dy=g.ty-g.cy,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
+  const edge=1/Math.hypot(ux/(g.w/2),uy/(g.h/2));
+  const hasTail=b.tail&&len>edge+12;
+  let tail=null,dots=[];
+  if(hasTail&&b.shape==='thought'){dots=[[.3,13],[.62,9],[.92,6]].map(([t,r])=>{const d=edge+18+(len-edge-18)*t;return[g.cx+ux*d,g.cy+uy*d,r]})}
+  else if(hasTail){const wb=Math.min(g.w,g.h)*.14+8,nx=-uy,ny=ux;tail=new Path2D();tail.moveTo(g.cx+nx*wb,g.cy+ny*wb);tail.quadraticCurveTo(g.cx+ux*len*.6+nx*wb*.25,g.cy+uy*len*.6+ny*wb*.25,g.tx,g.ty);tail.lineTo(g.cx-nx*wb,g.cy-ny*wb);tail.closePath()}
+  c.stroke(sh);if(tail)c.stroke(tail);c.fill(sh);if(tail)c.fill(tail);
+  for(const[x,y,r]of dots){c.beginPath();c.arc(x,y,r,0,7);c.stroke();c.fill()}
+  c.fillStyle='#121212';c.font=`${g.fs}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';
+  g.lines.forEach((l,i)=>c.fillText(l,g.cx,g.cy+(i-(g.lines.length-1)/2)*g.lh+g.fs*.04));
+}
+function paintStroke(g,s,W,H){
+  const p=s.pts;if(!p.length)return;
+  g.globalCompositeOperation=s.t==='eraser'?'destination-out':'source-over';g.globalAlpha=s.t==='marker'?.4:1;
+  g.strokeStyle=g.fillStyle=s.c;g.lineWidth=s.w*W;g.lineCap=g.lineJoin='round';
+  if(p.length<=2){g.beginPath();g.arc(p[0]*W,p[1]*H,s.w*W/2,0,7);g.fill()}
+  else{g.beginPath();g.moveTo(p[0]*W,p[1]*H);
+    for(let i=2;i<p.length-2;i+=2)g.quadraticCurveTo(p[i]*W,p[i+1]*H,(p[i]+p[i+2])/2*W,(p[i+1]+p[i+3])/2*H);
+    g.lineTo(p[p.length-2]*W,p[p.length-1]*H);g.stroke()}
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;
+}
+function layer(i,r,P,k,live){
+  const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+  if(k!==1){const c=mk(Math.round(r.w*k),Math.round(r.h*k)),g=c.getContext('2d');g.scale(k,k);P.strokes.forEach(s=>paintStroke(g,s,r.w,r.h));return c}
+  const key=P.strokes.map(s=>s.id).join(',')+'|'+r.w+'x'+r.h;
+  let L=LC[i];
+  if(!L||L.key!==key){L=LC[i]={key,c:mk(r.w,r.h)};const g=L.c.getContext('2d');P.strokes.forEach(s=>paintStroke(g,s,r.w,r.h))}
+  if(!live)return L.c;
+  const t=LC.tmp&&LC.tmp.width===r.w&&LC.tmp.height===r.h?LC.tmp:(LC.tmp=mk(r.w,r.h)),g=t.getContext('2d');
+  g.clearRect(0,0,r.w,r.h);g.drawImage(L.c,0,0);paintStroke(g,live,r.w,r.h);return t;
+}
+function fitImg(r,P,im){
+  const s=Math.max(r.w/im.naturalWidth,r.h/im.naturalHeight)*P.zoom,w=im.naturalWidth*s,h=im.naturalHeight*s;
+  const mx=(w-r.w)/2,my=(h-r.h)/2;P.ox=Math.max(-mx,Math.min(mx,P.ox));P.oy=Math.max(-my,Math.min(my,P.oy));
+  return[r.x+(r.w-w)/2+P.ox,r.y+(r.h-h)/2+P.oy,w,h];
+}
+function render(c,exp){
+  c.fillStyle='#ffffff';c.fillRect(0,0,LW,LH);
+  const out=[];
+  S.panels.forEach((P,i)=>{
+    const r=R[i],clip=rr(new Path2D(),r.x,r.y,r.w,r.h,12),im=P.img&&IMG[P.img]?.el;
+    c.save();c.clip(clip);
+    if(im&&im.complete&&im.naturalWidth){c.drawImage(im,...fitImg(r,P,im))}
+    else if(P.paper==='white'){c.fillStyle='#ffffff';c.fillRect(r.x,r.y,r.w,r.h)}
+    else{
+      c.fillStyle=TINTS[i];c.fillRect(r.x,r.y,r.w,r.h);
+      c.fillStyle='rgba(18,18,18,.07)';
+      for(let y=r.y;y<r.y+r.h;y+=22)for(let x=r.x+((y-r.y)/22%2)*11;x<r.x+r.w;x+=22){c.beginPath();c.arc(x,y,2+5*(y-r.y)/r.h,0,7);c.fill()}
+      if(!P.strokes.length){c.fillStyle='rgba(18,18,18,.1)';c.font=`230px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(i+1,r.x+r.w/2,r.y+r.h/2+20);
+      if(!exp){c.fillStyle='rgba(18,18,18,.55)';c.font='600 22px "Noto Sans KR",sans-serif';c.fillText(mode==='draw'?'여기에 그려 보세요':'사진을 끌어다 놓거나 선택 후 한 번 더 누르기',r.x+r.w/2,r.y+r.h-34)}}
+    }
+    const live=drag&&drag.k==='draw'&&drag.p===i?drag.s:null;
+    if(P.strokes.length||live)c.drawImage(layer(i,r,P,exp?exp:1,live),r.x,r.y,r.w,r.h);
+    if(S.band!=='none'&&P.title.trim()){
+      const dark=S.band==='dark';c.fillStyle=dark?'rgba(17,19,26,.8)':'rgba(255,255,255,.9)';c.fillRect(r.x,r.y,r.w,66);
+      c.fillStyle=dark?'#fff':'#121212';c.font='800 30px "Noto Sans KR",sans-serif';c.textAlign='center';c.textBaseline='middle';
+      let t=P.title.trim();while(c.measureText(t).width>r.w-40&&t.length>1)t=t.slice(0,-2)+'…';
+      c.fillText(t,r.x+r.w/2,r.y+35);
+    }
+    P.bubbles.forEach((b,j)=>{const g=geom(c,r,b);drawBubble(c,g,b);out.push({p:i,b:j,g})});
+    c.restore();
+    c.lineWidth=4;c.strokeStyle='#121212';c.stroke(clip);
+  });
+  if(!exp){
+    const r=R[sel.p];c.lineWidth=6;c.strokeStyle='#2f6bff';c.stroke(rr(new Path2D(),r.x-6,r.y-6,r.w+12,r.h+12,16));
+    const h=out.find(o=>o.p===sel.p&&o.b===sel.b);
+    if(h){const g=h.g;c.setLineDash([10,8]);c.lineWidth=3;c.strokeRect(g.cx-g.w/2-10,g.cy-g.h/2-10,g.w+20,g.h+20);c.setLineDash([]);
+      if(S.panels[h.p].bubbles[h.b].tail){c.beginPath();c.arc(g.tx,g.ty,15,0,7);c.fillStyle='#2f6bff';c.fill();c.lineWidth=4;c.strokeStyle='#fff';c.stroke()}}
+  }
+  return out;
+}
+const draw=()=>{layout();hits=render(cx,false)};
+
+function snap(){return JSON.stringify(S)}
+function save(){
+  try{const used={};S.panels.forEach(P=>{if(P.img&&IMG[P.img])used[P.img]=IMG[P.img].src});localStorage.setItem('cut4',JSON.stringify({S,imgs:used}));$('hint').textContent='자동 저장됨'}
+  catch(e){try{localStorage.setItem('cut4',JSON.stringify({S,imgs:{}}))}catch(_){}$('hint').textContent='사진이 커서 브라우저에 다 저장하지 못했어요. 끝나면 PNG로 저장하세요.'}
+}
+function commit(){clearTimeout(tmr);const s=snap();if(s===hist[hi])return;hist=hist.slice(0,hi+1);hist.push(s);if(hist.length>80)hist.shift();hi=hist.length-1;btns();save()}
+const later=()=>{clearTimeout(tmr);tmr=setTimeout(commit,450)};
+function btns(){$('undo').disabled=hi<=0;$('redo').disabled=hi>=hist.length-1;$('layout').value=S.layout;$('band').value=S.band}
+function go(d){commit();const n=hi+d;if(n<0||n>=hist.length)return;hi=n;S=JSON.parse(hist[hi]);norm();fixSel();btns();renderIns();draw();save()}
+function fixSel(){sel.p=Math.min(sel.p,3);if(sel.b>=S.panels[sel.p].bubbles.length)sel.b=-1}
+
+function renderIns(){
+  const P=S.panels[sel.p];
+  ins.innerHTML=`<h2>${sel.p+1}번 칸</h2>
+  <div class="row"><button data-a="pick">${P.img?'사진 바꾸기':'사진 넣기'}</button>${P.img?'<button data-a="unpic">사진 빼기</button>':''}</div>
+  ${P.img?`<label class="lab" for="zoom">확대 (사진을 끌어 위치 조정)</label><input type="range" id="zoom" min="1" max="3" step="0.01" value="${P.zoom}">`:''}
+  ${P.img?'':`<label class="lab" for="paper">칸 바탕</label><select id="paper" style="width:100%"><option value="tint"${P.paper==='tint'?' selected':''}>색 무늬 종이</option><option value="white"${P.paper==='white'?' selected':''}>흰 종이</option></select>`}
+  <div class="row" style="margin-top:10px"><button data-a="draw">이 칸에 그리기</button>${P.strokes.length?`<button data-a="wipe">그림 모두 지우기 (${P.strokes.length}획)</button>`:''}</div>
+  <label class="lab" for="ttl">제목 띠 문구</label><input type="text" id="ttl" value="${esc(P.title)}" placeholder="예: 1단계: 전원 켜기">
+  <h3>말풍선 ${P.bubbles.length}개</h3>
+  ${P.bubbles.map((b,j)=>`<div class="bub${j===sel.b?' on':''}" data-b="${j}">
+    <textarea data-f="t" data-b="${j}" aria-label="${j+1}번 말풍선 글자" rows="2">${esc(b.t)}</textarea>
+    <div class="row"><select data-f="shape" data-b="${j}" aria-label="모양">${SHAPES.map(([v,l])=>`<option value="${v}"${v===b.shape?' selected':''}>${l}</option>`).join('')}</select>
+    <select data-f="size" data-b="${j}" aria-label="글자 크기">${['작게','보통','크게'].map((l,k)=>`<option value="${k}"${k===b.size?' selected':''}>${l}</option>`).join('')}</select>
+    <label class="chk"><input type="checkbox" data-f="tail" data-b="${j}"${b.tail?' checked':''}>꼬리</label>
+    <button data-a="del" data-b="${j}">삭제</button></div></div>`).join('')}
+  <button data-a="add">+ 말풍선 추가</button>
+  ${P.prompt?`<div class="prompt"><p><strong>그림 생성 프롬프트</strong></p><p>${esc(P.prompt)}</p><button data-a="copy">복사</button></div>`:''}`;
+}
+ins.addEventListener('input',e=>{
+  const t=e.target,P=S.panels[sel.p];
+  if(t.id==='ttl')P.title=t.value;
+  else if(t.id==='zoom')P.zoom=+t.value;
+  else if(t.id==='paper'){P.paper=t.value;draw();commit();return}
+  else if(t.dataset.f){const b=P.bubbles[+t.dataset.b],f=t.dataset.f;b[f]=f==='tail'?t.checked:f==='size'?+t.value:t.value;sel.b=+t.dataset.b}
+  draw();later();
+});
+ins.addEventListener('focusin',e=>{const b=e.target.dataset?.b;if(b!==undefined&&+b!==sel.b){sel.b=+b;ins.querySelectorAll('.bub').forEach(d=>d.classList.toggle('on',+d.dataset.b===sel.b));draw()}});
+ins.addEventListener('click',async e=>{
+  const a=e.target.dataset?.a;if(!a)return;const P=S.panels[sel.p];
+  if(a==='pick'){pickFor=sel.p;$('file').click();return}
+  if(a==='draw'){setMode('draw');return}
+  if(a==='wipe')P.strokes=[];
+  if(a==='unpic'){P.img=null;P.zoom=1;P.ox=P.oy=0}
+  if(a==='add'){const n=P.bubbles.length;P.bubbles.push(B('새 말풍선',.3+(n%3)*.2,.3+(n%2)*.35,.5,.62));sel.b=n}
+  if(a==='del'){P.bubbles.splice(+e.target.dataset.b,1);sel.b=-1}
+  if(a==='copy'){try{await navigator.clipboard.writeText(P.prompt);e.target.textContent='복사됨'}catch(_){e.target.textContent='복사 안 됨: 직접 선택하세요'}return}
+  commit();renderIns();draw();
+});
+
+const pt=e=>{const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)*LW/b.width,y:(e.clientY-b.top)*LH/b.height}};
+const panelAt=p=>R.findIndex(r=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h);
+let pickFor=0;
+function addPt(p){const r=R[drag.p],x=+((p.x-r.x)/r.w).toFixed(4),y=+((p.y-r.y)/r.h).toFixed(4),a=drag.s.pts,n=a.length;
+  if(n&&Math.hypot((x-a[n-2])*r.w,(y-a[n-1])*r.h)<1.5)return;a.push(x,y)}
+function setMode(m){mode=m;$('mEdit').setAttribute('aria-pressed',m==='edit');$('mDraw').setAttribute('aria-pressed',m==='draw');$('dbar').hidden=m!=='draw';$('work').classList.toggle('drawing',m==='draw');
+  if(m==='draw')sel.b=-1;$('hint').textContent=m==='draw'?'칸 안에서 그리면 그 칸에만 그려져요. 말풍선은 그림 위에 놓여요.':'말풍선과 사진을 끌어서 옮길 수 있어요.';renderIns();draw()}
+$('mEdit').onclick=()=>setMode('edit');$('mDraw').onclick=()=>setMode('draw');
+$('sws').innerHTML=COLS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c===pen.c}"></button>`).join('')+'<input type="color" id="pcol" value="#121212" aria-label="다른 색 고르기">';
+const pickCol=c=>{pen.c=c;if(pen.t==='eraser')pickTool('pen');document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c))};
+const pickTool=t=>{pen.t=t;document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))};
+$('sws').addEventListener('click',e=>{const c=e.target.dataset.c;if(c)pickCol(c)});
+$('pcol').addEventListener('input',e=>pickCol(e.target.value));
+$('dbar').addEventListener('click',e=>{const t=e.target.dataset.t;if(t)pickTool(t)});
+$('psize').addEventListener('input',e=>{pen.s=+e.target.value});
+$('undo2').onclick=()=>{const P=S.panels[sel.p];if(P.strokes.length){P.strokes.pop();commit();renderIns();draw()}else go(-1)};
+cv.addEventListener('pointerdown',e=>{
+  if(mode==='draw'){
+    const p=pt(e),i=panelAt(p);if(i<0)return;const P=S.panels[i],r=R[i];
+    if(!P.img&&!P.strokes.length&&P.paper==='tint')P.paper='white';
+    const was=sel.p;sel={p:i,b:-1};
+    drag={k:'draw',p:i,moved:true,s:{id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:pen.t,c:pen.c,w:+(pen.s*(pen.t==='marker'?2.2:pen.t==='eraser'?1.6:1)/r.w).toFixed(4),pts:[]}};
+    addPt(p);cv.setPointerCapture(e.pointerId);if(was!==i)renderIns();draw();return;
+  }
+  const p=pt(e),prev={...sel},s=hits.find(o=>o.p===sel.p&&o.b===sel.b);
+  const tol=24*LW/cv.getBoundingClientRect().width;
+  if(s&&S.panels[s.p].bubbles[s.b].tail&&Math.hypot(p.x-s.g.tx,p.y-s.g.ty)<Math.max(tol,24))drag={k:'tail',...s};
+  else{
+    const h=[...hits].reverse().find(o=>Math.abs(p.x-o.g.cx)<=o.g.w/2&&Math.abs(p.y-o.g.cy)<=o.g.h/2);
+    if(h){sel={p:h.p,b:h.b};drag={k:'bub',...h,dx:p.x-h.g.cx,dy:p.y-h.g.cy}}
+    else{const i=panelAt(p);if(i<0)return;sel={p:i,b:-1};const P=S.panels[i];drag={k:P.img?'img':'pan',p:i,sx:p.x,sy:p.y,ox:P.ox,oy:P.oy,again:prev.p===i}}
+  }
+  drag.moved=false;cv.setPointerCapture(e.pointerId);
+  if(prev.p!==sel.p||prev.b!==sel.b)renderIns();
+  draw();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(drag.k==='draw'){for(const ev of(e.getCoalescedEvents?.()||[e]))addPt(pt(ev));draw();return}
+  const p=pt(e),r=R[drag.p],P=S.panels[drag.p];
+  const cl=v=>Math.max(0,Math.min(1,v));
+  if(drag.k==='bub'){const b=P.bubbles[drag.b];b.x=cl((p.x-drag.dx-r.x)/r.w);b.y=cl((p.y-drag.dy-r.y)/r.h)}
+  else if(drag.k==='tail'){const b=P.bubbles[drag.b];b.tx=cl((p.x-r.x)/r.w);b.ty=cl((p.y-r.y)/r.h)}
+  else if(drag.k==='img'){P.ox=drag.ox+p.x-drag.sx;P.oy=drag.oy+p.y-drag.sy}
+  else return;
+  drag.moved=true;draw();
+});
+const end=()=>{if(!drag)return;const d=drag;drag=null;if(d.k==='draw'){S.panels[d.p].strokes.push(d.s);commit();renderIns();draw();return}if(d.moved)commit();else if(d.again&&d.k==='pan'){pickFor=d.p;$('file').click()}};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('wheel',e=>{const i=panelAt(pt(e)),P=S.panels[i];if(i<0||!P.img)return;e.preventDefault();P.zoom=Math.max(1,Math.min(3,P.zoom*Math.exp(-e.deltaY*.0015)));if(i===sel.p&&$('zoom'))$('zoom').value=P.zoom;draw();later()},{passive:false});
+cv.addEventListener('dragover',e=>e.preventDefault());
+cv.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0],i=panelAt(pt(e));if(f&&i>=0){sel={p:i,b:-1};addImg(f,i)}});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)addImg(f,pickFor);e.target.value=''});
+
+function loadEl(src){const el=new Image();el.onload=draw;el.src=src;return el}
+function addImg(f,i){
+  if(!f.type.startsWith('image/')){$('hint').textContent='이미지 파일만 넣을 수 있어요.';return}
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    const src=c.toDataURL('image/jpeg',.88),id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    IMG[id]={src,el:loadEl(src)};const P=S.panels[i];P.img=id;P.zoom=1;P.ox=P.oy=0;sel={p:i,b:-1};commit();renderIns();draw();
+  };
+  im.onerror=()=>{$('hint').textContent='이 사진은 열 수 없어요. JPG나 PNG로 시도해 보세요.'};
+  im.src=u;
+}
+
+$('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);
+$('layout').onchange=e=>{S.layout=e.target.value;commit();draw()};
+$('band').onchange=e=>{S.band=e.target.value;commit();draw()};
+document.addEventListener('keydown',e=>{
+  const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!typing){e.preventDefault();go(e.shiftKey?1:-1)}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'&&!typing){e.preventDefault();go(1)}
+  else if((e.key==='Delete'||e.key==='Backspace')&&!typing&&sel.b>=0){S.panels[sel.p].bubbles.splice(sel.b,1);sel.b=-1;commit();renderIns();draw()}
+});
+let armed=false;
+$('reset').onclick=e=>{
+  if(!armed){armed=true;e.target.textContent='정말 지울까요? 한 번 더 누르세요';setTimeout(()=>{armed=false;e.target.textContent='새로 시작'},4000);return}
+  armed=false;e.target.textContent='새로 시작';
+  S={layout:S.layout,band:S.band,panels:[0,1,2,3].map(i=>({title:`${i+1}번째 장면`,img:null,zoom:1,ox:0,oy:0,prompt:'',bubbles:[B('대사를 입력하세요',.5,.4,.5,.68)]}))};
+  norm();sel={p:0,b:0};commit();renderIns();draw();
+};
+
+let dl=null;
+async function exportPng(){
+  commit();const k=1.5,c=document.createElement('canvas');c.width=LW*k;c.height=LH*k;const g=c.getContext('2d');g.scale(k,k);render(g,k);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const fallback=()=>{$('overImg').src=c.toDataURL('image/png');$('over').hidden=false};
+  if(!dl){
+    if(!blob||/iPhone|iPad|Android/i.test(navigator.userAgent))return fallback();
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='4컷만화.png';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('hint').textContent='PNG를 저장했어요.';return;
+  }
+  try{await dl.save({filename:'4컷만화.png',data:blob});$('hint').textContent='PNG를 저장했어요.'}
+  catch(err){if(err?.code==='declined')$('hint').textContent='저장을 취소했어요.';else if(err?.code==='rate_limited')$('hint').textContent='잠시 후 다시 눌러 주세요.';else fallback()}
+}
+$('exp').onclick=exportPng;
+$('overX').onclick=()=>{$('over').hidden=true};
+
+let ai=null;
+$('gen').onclick=async()=>{
+  const topic=$('topic').value.trim(),msg=$('aiMsg'),btn=$('gen');
+  if(!topic){msg.textContent='주제를 먼저 적어 주세요.';return}
+  btn.disabled=true;msg.textContent='대본을 쓰는 중이에요…';
+  const q=`4컷 만화 대본을 한국어로 써 주세요.
+주제: ${topic}
+분위기: ${$('tone').value}
+각 칸마다:
+- title: 칸 위쪽 제목 띠 문구. 22자 이내. 설명서 분위기면 "1단계: ..." 형식.
+- bubbles: 말풍선 1~2개. text는 각 28자 이내, 필요하면 \\n으로 줄바꿈. kind는 speech(대사), thought(속마음), shout(외침), box(설명 상자) 중 하나.
+- imagePrompt: 이미지 생성 AI용 영어 프롬프트. 장면, 인물 행동, 구도, 표정. 4칸 모두 같은 인물이 같은 옷차림으로 나오게, 밝은 웹툰 일러스트 스타일로. 말풍선 글자는 그림에 넣지 말 것.
+JSON으로만 답하세요: {"panels":[{"title":"","bubbles":[{"text":"","kind":"speech"}],"imagePrompt":""}]}  panels는 정확히 4개.`;
+  try{
+    const v=await ai.json(q);const ps=Array.isArray(v?.panels)?v.panels.slice(0,4):[];
+    if(ps.length<4)throw{message:'형식이 맞지 않았어요'};
+    const spots=[[.66,.32,.52,.64],[.3,.78,.45,.56]];
+    ps.forEach((d,i)=>{const P=S.panels[i];P.title=String(d.title??'').slice(0,40);P.prompt=String(d.imagePrompt??'').slice(0,800);
+      P.bubbles=(Array.isArray(d.bubbles)?d.bubbles:[]).slice(0,2).map((b,j)=>{const k=SHAPES.some(s=>s[0]===b?.kind)?b.kind:'speech',[x,y,tx,ty]=spots[j];return B(String(b?.text??'').slice(0,80),x,y,tx,ty,k,k!=='box')})});
+    sel={p:0,b:-1};commit();renderIns();draw();msg.textContent='완성! 칸을 눌러 그림 프롬프트를 확인하고, 만든 그림을 넣어 보세요.';
+  }catch(err){msg.textContent=err?.code==='rate_limited'?'요청이 많아요. 잠시 후 다시 시도해 주세요.':err?.code==='not_granted'?'AI 사용이 허용되지 않았어요.':'대본을 만들지 못했어요. 다시 시도해 주세요.'}
+  finally{btn.disabled=false}
+};
+
+try{const d=JSON.parse(localStorage.getItem('cut4')||'null');if(d?.S?.panels?.length===4){S=d.S;for(const[id,src]of Object.entries(d.imgs||{}))if(typeof src==='string'&&src.startsWith('data:image/'))IMG[id]={src,el:loadEl(src)};$('hint').textContent='이전 작업을 불러왔어요.'}}catch(_){}
+norm();hist=[snap()];hi=0;fixSel();btns();renderIns();draw();
+document.fonts?.ready.then(draw);
+Promise.all(['30px Jua','800 30px "Noto Sans KR"'].map(f=>document.fonts?.load(f))).then(draw,()=>{});
+window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{});
+window.claude?.use?.('sample').then(s=>{ai=s;if(s)$('aiCard').hidden=false}).catch(()=>{});
+}
+</script>
+</body>
+</html>
