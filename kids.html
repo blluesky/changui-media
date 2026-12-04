@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>꼬마 미디어 작가 · 창의미래교육 미디어</title>
+<link rel="icon" type="image/png" href="img/mark.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 다정하고 신나는 교실, 큰 글씨와 짧은 말
+   IDEA: 꼬마 작가 작업실 — 뉴스·만화·포스터·이모티콘·사진책을 만들고 마지막에 전시회
+   PICTURE: 각 활동은 손으로 만드는 작품판(신문, 만화칸, 포스터, 얼굴, 사진책)
+   COLOUR and TYPE: 해바라기 노랑 바탕, 하늘 파랑 보조, 토마토 빨강 도장 / Jua + Gowun Dodum
+   LAYOUT: 태블릿 가로는 도구|작품 2단, 세로는 작품 위·도구 아래, 터치 버튼 최소 58px */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffd84d,#2a2116);--paper:light-dark(#fffaf0,#3a2f22);--ink:light-dark(#2b2118,#fff4e0);
+--soft:light-dark(#7a6650,#d9c6a8);--sky:light-dark(#2f8fe8,#6bb8ff);--red:light-dark(#e8452c,#ff6e57);
+--green:light-dark(#1f9e5b,#45d185);--line:light-dark(#ecdcc0,#54452f);--shadow:light-dark(#d9a92a,#120d08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:19px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip;touch-action:manipulation}
+h1,h2,h3{word-break:keep-all}
+h1,h2,h3,.j,button{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
+h1{font-size:clamp(40px,6vw,56px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4.2vw,40px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+h3{font-size:23px;margin:10px 0 0}
+p{margin:.3em 0}
+.brandbar{max-width:1160px;margin:0 auto;padding:14px clamp(16px,3vw,32px) 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brandbar img{display:block;height:44px;width:auto;border-radius:10px}
+.homelink{font:20px Jua,sans-serif;color:var(--ink);text-decoration:none;padding:10px 4px}.homelink:hover{text-decoration:underline}
+.wrap{max-width:1160px;margin:0 auto;padding:clamp(16px,3vw,32px)}
+.view{display:none}.view.on{display:block}
+button{font-size:22px;border:0;border-radius:20px;min-height:62px;padding:10px 22px;cursor:pointer;color:var(--ink);background:var(--paper);box-shadow:0 5px 0 var(--shadow);user-select:none;transition:transform .08s}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--shadow)}
+button:focus-visible,input:focus-visible,label:focus-within{outline:4px solid var(--sky);outline-offset:3px}
+.pri{background:var(--sky);color:#fff}.go{background:var(--green);color:#fff}.del{background:var(--red);color:#fff}
+input[type=text]{font:22px "Gowun Dodum",sans-serif;padding:12px 16px;border-radius:16px;border:3px solid var(--line);background:var(--paper);color:var(--ink);width:100%;min-height:60px}
+.card{background:var(--paper);border-radius:28px;padding:clamp(18px,3vw,30px);box-shadow:0 8px 0 var(--shadow)}
+.top{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.back{min-height:56px;font-size:20px}
+.tag{display:inline-block;background:var(--ink);color:var(--paper);border-radius:99px;padding:2px 14px;font-size:17px}
+.say{font-size:21px;color:var(--soft)}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
+.chips button{min-height:58px;font-size:21px;padding:6px 16px}
+.chips button.sel,.sw.sel{outline:5px solid var(--sky);outline-offset:2px}
+.chips.tx button.sel{background:var(--sky);color:#fff;outline:0}
+.pal{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.pal button{font-size:38px;min-height:66px;min-width:66px;padding:4px 8px}
+.sw{width:62px;height:62px;border-radius:50%;padding:0;min-height:0;border:4px solid #fff}
+.msg{min-height:40px;font:25px Jua;margin:12px 0;text-align:center}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;align-items:start}
+.ask{display:flex;gap:12px;align-items:center;background:color-mix(in srgb,var(--sky) 16%,var(--paper));border-radius:18px;padding:12px 16px;margin:8px 0;font-size:20px;cursor:pointer}
+.ask input{width:36px;height:36px;flex:none}
+.cam{position:relative;overflow:hidden;display:inline-flex}
+.cam input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+.cam.off{opacity:.45;pointer-events:none}
+.done{width:100%;margin-top:16px}
+/* 지도 */
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center}
+.pass{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.dot{width:42px;height:42px;border-radius:50%;border:3px dashed var(--ink);opacity:.35;display:grid;place-items:center;font:18px Jua}
+.dot.got{opacity:1;border:3px solid var(--red);background:var(--red);color:#fff}
+.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2.4vw,26px);margin-top:22px}
+.stop{position:relative;min-height:200px;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px;text-align:center}
+.stop .num{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:27px;color:#fff}
+.stop .big{font-size:56px;line-height:1}
+.stop .nm{font-size:25px}.stop .mn{font:16px "Gowun Dodum";color:var(--soft)}
+.stamp{position:absolute;top:10px;right:10px;width:84px;height:84px;border-radius:50%;border:5px double var(--red);color:var(--red);display:grid;place-items:center;font:19px/1.1 Jua;transform:rotate(-14deg);background:color-mix(in srgb,var(--paper) 80%,transparent);text-align:center}
+/* 작품 공통 */
+.work{background:#fff;color:#1c1c1c;border:3px solid #222;border-radius:12px;padding:16px;box-shadow:0 8px 0 var(--shadow)}
+/* 뉴스 */
+.mast{font:34px Jua;border-bottom:4px double #222;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mast small{font:15px "Gowun Dodum"}
+.photo{margin:12px 0;aspect-ratio:4/3;background:repeating-linear-gradient(45deg,#e4e4e4 0 16px,#efefef 16px 32px);border-radius:6px;display:grid;place-items:center;overflow:hidden;color:#777;font-size:20px;text-align:center}
+.photo img{width:100%;height:100%;object-fit:cover}
+.head{font:clamp(26px,3.4vw,34px)/1.2 Jua;min-height:1.2em;text-wrap:balance}
+.by{font-size:16px;color:#555;margin-top:4px}
+/* 만화 */
+.toon{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pan{aspect-ratio:3/4;background:#fff;border:4px solid #222;border-radius:10px;position:relative;display:flex;flex-direction:column;padding:8px;color:#222;cursor:pointer}
+.pan.sel{outline:6px solid var(--sky);outline-offset:3px}
+.pan .pn{position:absolute;top:4px;left:8px;font:18px Jua;color:#888}
+.pan .bub{align-self:center;margin-top:20px;background:#fff;border:3px solid #222;border-radius:18px;padding:4px 12px;font:20px Jua;min-height:36px;max-width:100%;text-align:center}
+.pan .bub:empty{visibility:hidden}
+.pan .stk{flex:1;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:2px;font-size:clamp(32px,4.6vw,50px);line-height:1.1}
+/* 포스터 */
+.poster{aspect-ratio:3/4;border-radius:14px;position:relative;overflow:hidden;border:3px solid #222;box-shadow:0 8px 0 var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7% 6%;text-align:center;color:#1c1c1c}
+.poster .pt{font:clamp(34px,5.4vw,56px)/1.08 Jua;text-wrap:balance;position:relative;z-index:1}
+.poster .ph{font-size:clamp(110px,17vw,180px);line-height:1;position:relative;z-index:1}
+.poster .pw{font:clamp(20px,2.6vw,26px) Jua;background:#fff;border:3px solid #222;border-radius:14px;padding:4px 16px;position:relative;z-index:1;min-height:1.6em}
+.poster .pw:empty{visibility:hidden}
+.poster .dc{position:absolute;font-size:clamp(30px,4.4vw,46px);line-height:1}
+/* 이모티콘 */
+.face{width:min(100%,380px);display:block;margin:0 auto}
+.cardout{text-align:center}
+.cardout .to{font:24px Jua;color:#555}
+.cardout .mm{font:clamp(30px,4.4vw,42px)/1.2 Jua;margin-top:6px;min-height:1.2em}
+/* 사진 이야기책 */
+.book{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pg{background:#fff;color:#222;border:3px solid #222;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.pg .lb{font:22px Jua;text-align:center}
+.pg .photo{margin:0;cursor:pointer;position:relative}
+.pg .photo input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+.pg .cap{font:21px Jua;text-align:center;min-height:1.4em}
+.pg .chips{justify-content:center}
+.pg .chips button{min-height:52px;font-size:18px;padding:4px 10px}
+/* 영상 */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 18px}
+.tabs button.sel{background:var(--red);color:#fff}
+.screen{position:relative;aspect-ratio:4/3;background:#151515;border-radius:16px;overflow:hidden;display:grid;place-items:center;border:6px solid #222;color:#fff}
+.screen img,.screen video{width:100%;height:100%;object-fit:cover;display:block}
+.screen .fe{font-size:clamp(110px,18vw,190px);line-height:1}
+.screen .ov{position:absolute;inset:0;display:none;place-items:center;background:#000c;font:clamp(60px,12vw,120px) Jua;color:#ffd84d}
+.screen .ov.on{display:grid}
+.screen .cap2{position:absolute;left:0;right:0;top:0;padding:10px 14px;background:linear-gradient(#000a,#0000);font:clamp(22px,3vw,30px) Jua;text-align:left}
+.screen .cap2:empty{display:none}
+.screen .hint{font:22px "Gowun Dodum";color:#bbb;text-align:center;padding:20px}
+.film{display:flex;gap:8px;overflow-x:auto;padding:10px 4px;background:#222;border-radius:12px;margin-top:12px;min-height:96px;align-items:center}
+.film button{flex:none;width:96px;height:72px;min-height:0;padding:0;border-radius:6px;overflow:hidden;background:#fff;font-size:44px;box-shadow:none;position:relative}
+.film button img{width:100%;height:100%;object-fit:cover}
+.film button b{position:absolute;left:4px;top:2px;font:14px Jua;color:#fff;background:#000a;border-radius:6px;padding:0 5px}
+.film .emp{color:#999;font-size:17px;padding:0 10px}
+.vstep{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0}
+.vstep>div{background:color-mix(in srgb,var(--red) 10%,var(--paper));border-radius:18px;padding:12px 14px}
+.vstep b{font:22px Jua;display:block}
+.chk{display:grid;gap:8px;margin:8px 0}
+.chk label{display:flex;gap:12px;align-items:center;font-size:20px;cursor:pointer}
+.chk input{width:32px;height:32px;flex:none}
+/* 전시회 */
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin-top:16px}
+.frame{background:var(--paper);border-radius:20px;padding:12px;box-shadow:0 6px 0 var(--shadow)}
+.frame .ft{font:20px Jua;margin-bottom:8px}
+.frame .mini{pointer-events:none;zoom:.55}
+.frame .empty{display:grid;place-items:center;min-height:180px;color:var(--soft);border:3px dashed var(--line);border-radius:14px;font-size:18px;text-align:center;padding:10px}
+.cert{font:clamp(26px,3.6vw,34px)/1.35 Jua;text-wrap:balance;text-align:center}
+/* 선생님 */
+.tt .r{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:16px 0;border-top:2px solid var(--line)}
+.tt .tm{font:24px Jua;white-space:nowrap}.tt .tm small{display:block;font:16px "Gowun Dodum";color:var(--soft)}
+.tt ul{margin:4px 0 0;padding-left:1.2em;font-size:18px}
+.clock{font:clamp(72px,12vw,120px)/1 Jua;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0}
+.dlg{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:20px;z-index:9}
+.dlg.on{display:grid}
+.dlg .row button{flex:1}
+.conf{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+.conf i{position:absolute;top:-20px;width:14px;height:20px;border-radius:3px;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media(prefers-reduced-motion:reduce){.conf{display:none}}
+@media(max-width:900px){.map{grid-template-columns:repeat(3,minmax(0,1fr))}.vstep{grid-template-columns:1fr}.two{grid-template-columns:1fr}.two>.out{order:-1}.toon{grid-template-columns:repeat(2,minmax(0,1fr))}.pan{aspect-ratio:4/3}.poster{max-width:460px;margin:0 auto;width:100%}}
+@media(max-width:700px){.map{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr}.pass{justify-content:flex-start}.tt .r{grid-template-columns:1fr;gap:4px}.book{grid-template-columns:1fr}}
+@media(max-width:480px){body{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="brandbar"><a href="index.html" title="창의미래교육 미디어 홈"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"></a><a class="homelink" href="index.html">홈으로</a></div>
+
+<!-- 홈 -->
+<section class="view" data-v="home"><div class="wrap">
+  <div class="hero">
+    <div>
+      <span class="tag">미디어 만들기</span>
+      <h1 style="margin-top:10px">꼬마 미디어 작가 작업실</h1>
+      <p class="say">뉴스, 만화, 포스터, 이모티콘, 사진책, 영상을 내 손으로 만들어요!</p>
+    </div>
+    <div class="pass" id="pass"></div>
+  </div>
+  <div class="map" id="map"></div>
+  <div class="row" style="margin-top:28px;justify-content:space-between">
+    <button onclick="location.hash='guide'">선생님 안내 · 타이머</button>
+    <button class="del" id="resetBtn">다음 친구 차례 (처음부터)</button>
+  </div>
+</div></section>
+
+<!-- 1. 꼬마 기자 -->
+<section class="view" data-v="news"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">1번 · 꼬마 기자</span></div>
+  <div class="two">
+    <div class="card">
+      <h2>우리 반 뉴스 만들기</h2>
+      <label class="ask"><input type="checkbox" class="askOk" data-cam="camNews"> 찍기 전에 “찍어도 돼?” 하고 물어봤어요.</label>
+      <span class="cam off" id="camNews"><button class="pri" tabindex="-1">사진 찍기</button><input type="file" id="newsIn" accept="image/*" capture="environment" aria-label="뉴스 사진 찍기"></span>
+      <h3>누가?</h3><div class="chips tx" data-k="0"></div>
+      <h3>어디서?</h3><div class="chips tx" data-k="1"></div>
+      <h3>무엇을 했나요?</h3><div class="chips tx" data-k="2"></div>
+      <h3>기자 이름</h3><input type="text" class="who" placeholder="내 이름" maxlength="10" style="margin-top:6px">
+    </div>
+    <div class="out">
+      <div class="work" id="wNews">
+        <div class="mast">우리 반 뉴스 <small class="today"></small></div>
+        <div class="photo" id="newsPhoto">사진을 찍으면 여기에 나와요</div>
+        <div class="head" id="headline">어떤 소식일까요?</div>
+        <div class="by" id="byline">기자:</div>
+      </div>
+      <button class="go done" id="newsDone">기사 완성!</button>
+      <div class="msg" id="newsMsg" aria-live="polite"></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 2. 4컷 만화 -->
+<section class="view" data-v="toon"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">2번 · 4컷 만화가</span></div>
+  <div class="card">
+    <h2>4컷 만화 그리기</h2>
+    <p class="say">① 칸을 누르고 ② 그림 붙이기 ③ 말풍선 고르기. 붙인 그림을 다시 누르면 떼어져요.</p>
+    <div class="toon" id="wToon"></div>
+    <h3>그림 붙이기</h3><div class="pal" id="stickers"></div>
+    <h3>말풍선</h3><div class="chips" id="bubbles"></div>
+    <div class="row" style="margin-top:12px"><button id="toonClear">이 칸 지우기</button><button class="go" id="toonDone" style="flex:1">만화 완성!</button></div>
+    <div class="msg" id="toonMsg" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<!-- 3. 포스터 -->
+<section class="view" data-v="poster"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">3번 · 포스터 디자이너</span></div>
+  <div class="two">
+    <div class="card">
+      <h2>우리 반 포스터</h2>
+      <p class="say">사람들이 멀리서도 알아보게 크고 또렷하게!</p>
+      <h3>무슨 포스터?</h3><div class="chips tx" id="pTitle"></div>
+      <h3>바탕색</h3><div class="pal" id="pBg"></div>
+      <h3>주인공 그림</h3><div class="pal" id="pHero"></div>
+      <h3>언제·어디서?</h3><div class="chips tx" id="pWhen"></div>
+      <h3>꾸미기 (누를 때마다 하나씩)</h3><div class="pal" id="pDeco"></div>
+      <button id="pDecoClear" style="margin-top:6px">꾸미기 지우기</button>
+    </div>
+    <div class="out">
+      <div class="poster" id="wPoster" style="background:#ffffff">
+        <div class="pt" id="ptT">제목을 골라요</div><div class="ph" id="ptH">❔</div><div class="pw" id="ptW"></div>
+      </div>
+      <button class="go done" id="posterDone">포스터 완성!</button>
+      <div class="msg" id="posterMsg" aria-live="polite"></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 4. 이모티콘 카드 -->
+<section class="view" data-v="emoji"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">4번 · 이모티콘 만들기</span></div>
+  <div class="two">
+    <div class="card">
+      <h2>나만의 이모티콘 카드</h2>
+      <h3>얼굴색</h3><div class="pal" id="fCol"></div>
+      <h3>눈</h3><div class="chips" id="fEye"></div>
+      <h3>입</h3><div class="chips" id="fMouth"></div>
+      <h3>꾸미기</h3><div class="chips" id="fAcc"></div>
+      <h3>친구에게 보낼 말</h3><div class="chips tx" id="fMsg"></div>
+      <h3>받는 친구</h3><input type="text" id="fTo" placeholder="친구 이름" maxlength="10" style="margin-top:6px">
+      <label class="ask" style="margin-top:12px"><input type="checkbox" id="kind"> 이 말을 들으면 친구 기분이 좋을 거예요.</label>
+    </div>
+    <div class="out">
+      <div class="work cardout" id="wEmoji">
+        <div class="to" id="cTo">○○에게</div>
+        <svg class="face" id="face" viewBox="0 0 200 200" aria-label="내가 만든 이모티콘"></svg>
+        <div class="mm" id="cMsg"></div>
+      </div>
+      <button class="go done" id="emojiDone">카드 완성!</button>
+      <div class="msg" id="emojiMsg" aria-live="polite"></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 5. 사진 이야기책 -->
+<section class="view" data-v="book"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">5번 · 사진 이야기책</span></div>
+  <div class="card">
+    <h2>사진 3장으로 이야기 만들기</h2>
+    <p class="say">무엇을 할지 고르고, 처음 → 가운데 → 끝 순서로 사진을 찍어요.</p>
+    <h3>이야기 주제</h3><div class="chips tx" id="bTopic"></div>
+    <label class="ask"><input type="checkbox" class="askOk" data-cam="wBook"> 친구가 나오면 “찍어도 돼?” 하고 물어봤어요.</label>
+    <div class="work" style="margin-top:12px"><div class="head" id="bTitle" style="text-align:center;margin-bottom:10px">나의 사진 이야기책</div>
+      <div class="book cam off" id="wBook" style="display:grid"></div></div>
+    <button class="go done" id="bookDone">이야기책 완성!</button>
+    <div class="msg" id="bookMsg" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<!-- 6. 영상 감독 -->
+<section class="view" data-v="video"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">6번 · 꼬마 영상 감독</span></div>
+  <div class="card">
+    <h2>영상 만들기</h2>
+    <p class="say">영상은 사진이 아주 빠르게 이어진 거예요. 움직이는 그림부터 만들어 봐요!</p>
+    <div class="tabs" id="vTabs"><button class="sel" data-t="sm">① 움직이는 그림 (스톱모션)</button><button data-t="rec">② 짧은 영상 찍기</button></div>
+    <div id="vSm">
+      <div class="two">
+        <div>
+          <div class="vstep">
+            <div><b>1. 세우기</b>블록이나 인형을 책상에 놓아요.</div>
+            <div><b>2. 찰칵</b>사진을 한 장 찍어요.</div>
+            <div><b>3. 조금 움직이기</b>손가락 한 마디만큼 옮기고 또 찰칵!</div>
+          </div>
+          <div class="row">
+            <span class="cam"><button class="pri" tabindex="-1">사진 한 장 찍기</button><input type="file" id="smIn" accept="image/*" capture="environment" aria-label="스톱모션 사진 찍기"></span>
+          </div>
+          <h3>카메라 대신 그림으로 해 보기</h3>
+          <div class="chips" id="smPre"></div>
+          <div class="pal" id="smEm"></div>
+          <h3>영화 제목</h3><div class="chips tx" id="smTitle"></div>
+          <h3>빠르기</h3><div class="chips tx" id="smSpd"></div>
+        </div>
+        <div class="out">
+          <div class="work" id="wVideo" style="padding:10px;background:#222">
+            <div class="screen" id="smScreen"><div class="hint">사진을 4장 넘게 찍고<br>‘영화 틀기’를 눌러요</div><div class="cap2" id="smCap"></div><div class="ov" id="smOv"></div></div>
+            <div class="film" id="film"></div>
+          </div>
+          <div class="row" style="margin-top:14px"><button class="go" id="smPlay" style="flex:1">▶ 영화 틀기</button><button class="del" id="smClear">모두 지우기</button></div>
+          <p class="say" style="font-size:17px;margin-top:8px">필름 칸을 누르면 그 장면이 빠져요.</p>
+        </div>
+      </div>
+    </div>
+    <div id="vRec" style="display:none">
+      <div class="two">
+        <div>
+          <h3>무엇을 찍을까요?</h3><div class="chips tx" id="rTopic"></div>
+          <h3>감독 약속</h3>
+          <div class="chk" id="rChk">
+            <label><input type="checkbox"> 나오는 친구에게 “찍어도 돼?” 물어봤어요.</label>
+            <label><input type="checkbox"> 태블릿을 옆으로 눕혀 두 손으로 꽉 잡아요.</label>
+            <label><input type="checkbox"> 10초만 짧게 찍어요.</label>
+          </div>
+          <span class="cam off" id="recWrap"><button class="pri" tabindex="-1">● 영상 찍기</button><input type="file" id="recIn" accept="video/*" capture="environment" aria-label="영상 찍기"></span>
+        </div>
+        <div class="out">
+          <div class="work" id="wRec" style="padding:10px;background:#222">
+            <div class="screen" id="recScreen"><div class="hint">감독 약속 3개를 체크하면<br>찍을 수 있어요</div><div class="cap2" id="recCap"></div></div>
+          </div>
+          <p class="say" style="font-size:17px;margin-top:8px">찍은 뒤에 반 친구들과 함께 봐요. 영상은 이 태블릿 화면에서만 보여요.</p>
+        </div>
+      </div>
+    </div>
+    <button class="go done" id="videoDone">영상 감독 도장 받기!</button>
+    <div class="msg" id="videoMsg" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<!-- 7. 전시회 -->
+<section class="view" data-v="show"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">7번 · 우리 작품 전시회</span></div>
+  <div class="card">
+    <h2>나의 작품 전시회</h2>
+    <p class="cert" id="cert"></p>
+    <div class="gal" id="gal"></div>
+    <button class="go done" id="showDone">작가 도장 받기!</button>
+    <p class="say" style="text-align:center">짝에게 가장 마음에 드는 작품을 소개해 봐요. 선생님이 화면을 찍어 남겨 줄 거예요.</p>
+  </div>
+</div></section>
+
+<!-- 선생님 -->
+<section class="view" data-v="guide"><div class="wrap">
+  <div class="top"><button class="back" onclick="location.hash='home'">← 작업실</button><span class="tag">선생님용</span></div>
+  <div class="card" style="margin-bottom:22px">
+    <h2>수업 타이머</h2>
+    <div class="clock" id="clock">15:00</div>
+    <div class="row" style="justify-content:center" id="presets"></div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="pri" id="tGo">시작</button><button id="tPause">멈춤</button><button id="tReset">다시</button></div>
+  </div>
+  <div class="card">
+    <h2>수업 흐름</h2>
+    <p class="say" style="font-size:18px">목표: 여러 가지 미디어를 직접 만들어 보며, 미디어는 사람이 생각을 담아 만든다는 것을 알고, 만들 때 지킬 약속(허락 받기, 고운 말)을 익힌다.</p>
+    <div class="tt" id="tt"></div>
+    <h3 style="margin-top:20px">준비물</h3>
+    <ul style="font-size:18px">
+      <li>태블릿 1인 1대(또는 2인 1대), 이 페이지 열어 두기, 카메라 허용</li>
+      <li>선생님 화면을 TV·전자칠판에 연결(타이머, 작품 발표)</li>
+      <li>5번 사진책·6번 스톱모션용 소품: 블록, 작은 인형, 색종이 등(모둠당 한 바구니)</li>
+      <li>짧은 영상 찍기는 태블릿 카메라 앱이 열려 녹화한 뒤 돌아오는 방식이에요. 수업 전에 한 대로 꼭 시험해 보세요.</li>
+    </ul>
+    <p style="font-size:17px;color:var(--soft)">작품과 도장은 그 태블릿 화면에만 있어요. 새로고침하면 작품은 사라지니, 전시회에서 화면을 찍어 두세요. 다음 학생은 ‘다음 친구 차례’를 누르면 돼요.</p>
+  </div>
+</div></section>
+
+<div class="dlg" id="dlg"><div class="card" style="max-width:460px;text-align:center">
+  <h3 style="font-size:28px">작품과 도장을 모두 지울까요?</h3>
+  <p class="say">다음 친구가 처음부터 시작해요.</p>
+  <div class="row" style="margin-top:14px"><button id="dNo">아니요</button><button class="del" id="dYes">지우기</button></div>
+</div></div>
+<div class="conf" id="conf"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const ST=[
+ {id:'news',t:'꼬마 기자',e:'📷',m:15,c:'#2f8fe8'},
+ {id:'toon',t:'4컷 만화가',e:'🖍️',m:15,c:'#9b6bff'},
+ {id:'poster',t:'포스터 디자이너',e:'🎨',m:15,c:'#ff4f9a'},
+ {id:'emoji',t:'이모티콘 카드',e:'💌',m:10,c:'#ff7a3d'},
+ {id:'book',t:'사진 이야기책',e:'📖',m:10,c:'#1f9e5b'},
+ {id:'video',t:'꼬마 영상 감독',e:'🎬',m:25,c:'#e8452c'},
+ {id:'show',t:'작품 전시회',e:'🏅',m:10,c:'#d99a00'}];
+let got={};try{got=JSON.parse(localStorage.getItem('mm-stamps')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('mm-stamps',JSON.stringify(got))}catch(e){}};
+let ac=null;
+function ding(ok=true){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const n=ac.currentTime;(ok?[523,659,784]:[330,262]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.18,n+i*.11);g.gain.exponentialRampToValueAtTime(.001,n+i*.11+.3);o.connect(g).connect(ac.destination);o.start(n+i*.11);o.stop(n+i*.11+.32)})}catch(e){}}
+function party(){const c=$('#conf'),cl=['#ff6b4a','#2f8fe8','#1f9e5b','#ffd84d','#ff4f9a','#9b6bff'];c.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:${cl[i%6]};animation-delay:${Math.random()*.5}s"></i>`).join('');setTimeout(()=>c.innerHTML='',2300)}
+const made={};
+function stamp(id){got[id]=1;made[id]=1;save();ding();party();drawHome()}
+const no=(el,t)=>{el.textContent=t;ding(false)};
+const dots=()=>ST.map((s,i)=>`<span class="dot ${got[s.id]?'got':''}">${i+1}</span>`).join('');
+function drawHome(){$('#map').innerHTML=ST.map((s,i)=>`<button class="stop" data-go="${s.id}"><span class="num" style="background:${s.c}">${i+1}</span><span class="big" aria-hidden="true">${s.e}</span><span class="nm">${s.t}</span><span class="mn">${s.m}분</span>${got[s.id]?'<span class="stamp">참<br>잘했어요</span>':''}</button>`).join('');$('#pass').innerHTML=dots()}
+$('#map').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)location.hash=b.dataset.go});
+/* 한 개만 고르는 칩 */
+function chips(el,list,fn,html){el.innerHTML=list.map((w,i)=>`<button data-i="${i}">${html?html(w):w}</button>`).join('');
+ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));fn(+b.dataset.i)})}
+/* 사진 넣기 */
+function putPhoto(file,box){if(!file)return;const img=new Image();img.alt='내가 찍은 사진';img.src=URL.createObjectURL(file);box.querySelectorAll('img,.ph-t').forEach(x=>x.remove());box.firstChild&&box.firstChild.nodeType===3&&(box.firstChild.textContent='');box.prepend(img)}
+$$('.askOk').forEach(c=>c.addEventListener('change',()=>$('#'+c.dataset.cam).classList.toggle('off',!c.checked)));
+const d=new Date();$$('.today').forEach(x=>x.textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`);
+
+/* 1. 뉴스 */
+const W=[['우리 반 친구들이','선생님이','내 짝꿍이','내가'],['교실에서','운동장에서','급식실에서','도서관에서'],['신나게 놀았어요','맛있게 먹었어요','열심히 공부했어요','활짝 웃었어요']];
+const pick=['','',''];let newsPh=false;
+$$('.chips[data-k]').forEach(c=>{const k=+c.dataset.k;chips(c,W[k],i=>{pick[k]=W[k][i];drawNews()})});
+function drawNews(){$('#headline').textContent=pick.filter(Boolean).join(' ')||'어떤 소식일까요?';$('#byline').textContent='기자: '+$('.who').value}
+$('.who').addEventListener('input',drawNews);
+$('#newsIn').addEventListener('change',e=>{const p=$('#newsPhoto');p.textContent='';putPhoto(e.target.files[0],p);newsPh=true});
+$('#newsDone').addEventListener('click',()=>{const m=$('#newsMsg');if(!pick.every(Boolean))return no(m,'누가, 어디서, 무엇을 모두 골라요!');if(!$('.who').value.trim())return no(m,'기자 이름을 써 주세요!');m.textContent=newsPh?'멋진 기사예요! 친구들에게 소개해 봐요.':'사진이 없어도 좋은 기사예요!';stamp('news')});
+
+/* 2. 만화 */
+const STK=['🐶','🐱','🐰','🐻','🦁','🐸','👧','👦','☀️','🌧️','🌈','🏠','🌳','⚽','🎂','🍦','❤️','⭐'];
+const BUB=['안녕!','같이 놀자!','앗!','고마워!','미안해.','괜찮아?','와, 신난다!','냠냠','쿨쿨'];
+let P=[0,1,2,3].map(()=>({s:[],b:''})),cur=0;
+function drawToon(){$('#wToon').innerHTML=P.map((p,i)=>`<div class="pan ${i===cur?'sel':''}" data-p="${i}" role="button" tabindex="0" aria-label="${i+1}번째 칸"><span class="pn">${i+1}</span><div class="bub">${p.b}</div><div class="stk">${p.s.map((x,j)=>`<span data-r="${j}">${x}</span>`).join('')}</div></div>`).join('')}
+$('#stickers').innerHTML=STK.map(s=>`<button data-s="${s}">${s}</button>`).join('');
+$('#bubbles').innerHTML=BUB.map(s=>`<button data-b="${s}">${s}</button>`).join('');
+$('#wToon').addEventListener('click',e=>{const r=e.target.closest('[data-r]'),p=e.target.closest('[data-p]');if(!p)return;const i=+p.dataset.p;if(r&&i===cur)P[i].s.splice(+r.dataset.r,1);cur=i;drawToon()});
+$('#stickers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(P[cur].s.length>=4)return no($('#toonMsg'),'한 칸에 그림은 4개까지!');P[cur].s.push(b.dataset.s);$('#toonMsg').textContent='';drawToon()});
+$('#bubbles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P[cur].b=b.dataset.b;if(cur<3&&P[cur].s.length)cur++;drawToon()});
+$('#toonClear').addEventListener('click',()=>{P[cur]={s:[],b:''};drawToon()});
+$('#toonDone').addEventListener('click',()=>{const e=P.findIndex(p=>!p.s.length);if(e>-1){cur=e;drawToon();return no($('#toonMsg'),`${e+1}번째 칸이 비어 있어요!`)}$('#toonMsg').textContent='만화 완성! 짝에게 이야기로 들려주세요.';stamp('toon')});
+drawToon();
+
+/* 3. 포스터 */
+const PT=['우리 반 장기자랑','책 읽는 날','놀이 대회','손 씻기 약속','편식하지 말아요','친구 사랑 주간'];
+const PBG=['#ffe14d','#ff9ec4','#8fd3ff','#a7e8a1','#ffb26b','#d6b8ff','#ffffff'];
+const PH=['🎤','📚','⚽','🧼','🥦','🤝','🎉','🐯','🌻','🚀'];
+const PW=['월요일 · 교실','금요일 · 운동장','쉬는 시간 · 복도','점심시간 · 급식실','매일 · 어디서나'];
+const PD=['⭐','❤️','🎈','✨','🌸','🎵','🍀','🌟'];
+const SPOT=[[6,22],[80,20],[4,62],[82,60],[12,82],[76,84],[44,30],[40,72]];
+let deco=[];
+chips($('#pTitle'),PT,i=>$('#ptT').textContent=PT[i]);
+$('#pBg').innerHTML=PBG.map((c,i)=>`<button class="sw" data-i="${i}" style="background:${c}" aria-label="바탕색 ${i+1}"></button>`).join('');
+$('#pBg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#pBg .sw').forEach(x=>x.classList.toggle('sel',x===b));$('#wPoster').style.background=PBG[+b.dataset.i];$('#wPoster').dataset.bg=1});
+chips($('#pHero'),PH,i=>{$('#ptH').textContent=PH[i];$('#wPoster').dataset.h=1});
+chips($('#pWhen'),PW,i=>$('#ptW').textContent=PW[i]);
+$('#pDeco').innerHTML=PD.map(s=>`<button data-s="${s}">${s}</button>`).join('');
+const drawDeco=()=>{$$('#wPoster .dc').forEach(x=>x.remove());deco.forEach((s,i)=>{const sp=document.createElement('span');sp.className='dc';sp.textContent=s;sp.style.left=SPOT[i][0]+'%';sp.style.top=SPOT[i][1]+'%';$('#wPoster').appendChild(sp)})};
+$('#pDeco').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(deco.length>=SPOT.length)return no($('#posterMsg'),'꾸미기는 8개까지!');deco.push(b.dataset.s);drawDeco()});
+$('#pDecoClear').addEventListener('click',()=>{deco=[];drawDeco()});
+$('#posterDone').addEventListener('click',()=>{const m=$('#posterMsg'),w=$('#wPoster');if(!$('#pTitle .sel'))return no(m,'무슨 포스터인지 골라요!');if(!w.dataset.bg)return no(m,'바탕색을 골라요!');if(!w.dataset.h)return no(m,'주인공 그림을 골라요!');m.textContent='멋진 포스터! 멀리서도 잘 보이나요?';stamp('poster')});
+
+/* 4. 이모티콘 */
+const FC=['#ffd84d','#ff9ec4','#8fd3ff','#a7e8a1','#ffb26b','#d6b8ff'];
+const EYE={'동글':'<circle cx="70" cy="88" r="10" fill="#222"/><circle cx="130" cy="88" r="10" fill="#222"/>','웃는':'<path d="M56 92q14-18 28 0M116 92q14-18 28 0" stroke="#222" stroke-width="7" fill="none" stroke-linecap="round"/>','윙크':'<circle cx="70" cy="88" r="10" fill="#222"/><path d="M116 90h28" stroke="#222" stroke-width="7" stroke-linecap="round"/>','반짝':'<text x="70" y="100" font-size="38" text-anchor="middle" fill="#fff" stroke="#222" stroke-width="2">★</text><text x="130" y="100" font-size="38" text-anchor="middle" fill="#fff" stroke="#222" stroke-width="2">★</text>','하트':'<text x="70" y="102" font-size="40" text-anchor="middle" fill="#e8452c">♥</text><text x="130" y="102" font-size="40" text-anchor="middle" fill="#e8452c">♥</text>','눈물':'<circle cx="70" cy="88" r="10" fill="#222"/><circle cx="130" cy="88" r="10" fill="#222"/><path d="M130 104q-8 14 0 18q8-4 0-18z" fill="#4aa8ff"/>'};
+const MOUTH={'방긋':'<path d="M68 126q32 30 64 0" stroke="#222" stroke-width="7" fill="none" stroke-linecap="round"/>','와!':'<path d="M66 122q34 50 68 0z" fill="#7a2a2a" stroke="#222" stroke-width="5" stroke-linejoin="round"/>','오~':'<circle cx="100" cy="135" r="13" fill="#7a2a2a" stroke="#222" stroke-width="5"/>','메롱':'<path d="M68 126q32 26 64 0" stroke="#222" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M92 136q8 22 16 0z" fill="#ff7aa2" stroke="#222" stroke-width="3"/>','시무룩':'<path d="M72 144q28-22 56 0" stroke="#222" stroke-width="7" fill="none" stroke-linecap="round"/>'};
+const ACC={'없음':'','볼터치':'<circle cx="52" cy="118" r="13" fill="#ff7aa2" opacity=".6"/><circle cx="148" cy="118" r="13" fill="#ff7aa2" opacity=".6"/>','왕관':'<path d="M66 30l12 20 22-26 22 26 12-20 4 32H62z" fill="#ffc21a" stroke="#222" stroke-width="4" stroke-linejoin="round"/>','리본':'<path d="M138 40l26-16v32zM138 40l-26-16v32z" fill="#ff4f9a" stroke="#222" stroke-width="4" stroke-linejoin="round"/><circle cx="138" cy="40" r="8" fill="#ff4f9a" stroke="#222" stroke-width="4"/>','땀방울':'<path d="M160 60q-10 18 0 24q10-6 0-24z" fill="#8fd3ff" stroke="#222" stroke-width="3"/>'};
+const FM=['고마워!','같이 놀자!','힘내!','네가 최고야!','미안해, 화해하자','생일 축하해!'];
+const F={c:FC[0],e:'동글',m:'방긋',a:'없음',msg:''};
+function drawFace(){$('#face').innerHTML=`<circle cx="100" cy="104" r="80" fill="${F.c}" stroke="#222" stroke-width="6"/><ellipse cx="72" cy="58" rx="22" ry="12" fill="#fff" opacity=".45"/>${EYE[F.e]}${MOUTH[F.m]}${ACC[F.a]}`;$('#cMsg').textContent=F.msg;$('#cTo').textContent=($('#fTo').value.trim()||'○○')+'에게'}
+$('#fCol').innerHTML=FC.map((c,i)=>`<button class="sw ${i?'':'sel'}" data-i="${i}" style="background:${c}" aria-label="얼굴색 ${i+1}"></button>`).join('');
+$('#fCol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#fCol .sw').forEach(x=>x.classList.toggle('sel',x===b));F.c=FC[+b.dataset.i];drawFace()});
+const ek=Object.keys(EYE),mk=Object.keys(MOUTH),ak=Object.keys(ACC);
+chips($('#fEye'),ek,i=>{F.e=ek[i];drawFace()});chips($('#fMouth'),mk,i=>{F.m=mk[i];drawFace()});chips($('#fAcc'),ak,i=>{F.a=ak[i];drawFace()});
+chips($('#fMsg'),FM,i=>{F.msg=FM[i];drawFace()});
+$('#fTo').addEventListener('input',drawFace);drawFace();
+$('#emojiDone').addEventListener('click',()=>{const m=$('#emojiMsg');if(!F.msg)return no(m,'보낼 말을 골라요!');if(!$('#fTo').value.trim())return no(m,'받는 친구 이름을 써요!');if(!$('#kind').checked)return no(m,'친구 기분을 한 번 더 생각해 봐요!');m.textContent='따뜻한 카드 완성! 친구에게 보여 주세요.';stamp('emoji')});
+
+/* 5. 사진 이야기책 */
+const BT=['블록 탑 쌓기','그림 그리기','종이접기','책상 정리하기'];
+const BS=['처음','가운데','끝'];
+const BC=[['준비했어요','골랐어요','시작했어요'],['만들고 있어요','열심히 해요','도와줬어요'],['완성했어요!','정리했어요','박수 짝짝!']];
+const bk=[{p:0,c:''},{p:0,c:''},{p:0,c:''}];
+$('#wBook').innerHTML=BS.map((s,i)=>`<div class="pg"><div class="lb">${i+1}. ${s}</div><label class="photo" id="bp${i}"><span class="ph-t">눌러서 사진 찍기</span><input type="file" accept="image/*" capture="environment" data-i="${i}" aria-label="${s} 사진 찍기"></label><div class="cap" id="bc${i}"></div><div class="chips tx" id="bcc${i}"></div></div>`).join('');
+BS.forEach((_,i)=>chips($('#bcc'+i),BC[i],j=>{bk[i].c=BC[i][j];$('#bc'+i).textContent=BC[i][j]}));
+chips($('#bTopic'),BT,i=>$('#bTitle').textContent=`나의 사진 이야기책: ${BT[i]}`);
+$('#wBook').addEventListener('change',e=>{const t=e.target;if(t.type!=='file')return;const i=+t.dataset.i;putPhoto(t.files[0],$('#bp'+i));bk[i].p=1});
+$('#bookDone').addEventListener('click',()=>{const m=$('#bookMsg');if(!$('#bTopic .sel'))return no(m,'이야기 주제를 골라요!');const e=bk.findIndex(b=>!b.c);if(e>-1)return no(m,`${BS[e]} 장면의 말을 골라요!`);const n=bk.filter(b=>b.p).length;m.textContent=n===3?'사진 이야기책 완성! 순서대로 들려주세요.':`사진 ${3-n}장이 비었지만 이야기는 완성! 시간이 되면 더 찍어 봐요.`;stamp('book')});
+
+/* 6. 영상 */
+let frames=[],smT=0,spd=250,smTimer=null,smPlayed=false,recOk=false;
+const SMP=[['씨앗이 자라요',['🌰','🌱','🌿','🌷','🌻']],['달이 차올라요',['🌑','🌒','🌓','🌔','🌕']],['병아리 탄생',['🥚','🥚','🐣','🐥','🐔']],['하루가 가요',['🌅','☀️','🌤️','🌇','🌙']]];
+const SME=['⚽','🐶','🚗','🌧️','🌈','⭐','🎈','🐟'];
+const SMT=['나의 첫 영화','움직이는 블록','신기한 마법','우리 반 영화'];
+$('#vTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#vTabs button').forEach(x=>x.classList.toggle('sel',x===b));$('#vSm').style.display=b.dataset.t==='sm'?'':'none';$('#vRec').style.display=b.dataset.t==='rec'?'':'none'});
+function frameHTML(f){return f.src?`<img src="${f.src}" alt="장면">`:`<span class="fe">${f.t}</span>`}
+function showFrame(i){const sc=$('#smScreen');sc.querySelectorAll('img,.fe,.hint').forEach(x=>x.remove());if(!frames.length){sc.insertAdjacentHTML('afterbegin','<div class="hint">사진을 4장 넘게 찍고<br>‘영화 틀기’를 눌러요</div>');return}sc.insertAdjacentHTML('afterbegin',frameHTML(frames[i%frames.length]))}
+function drawFilm(){$('#film').innerHTML=frames.length?frames.map((f,i)=>`<button data-i="${i}" aria-label="${i+1}번 장면 빼기"><b>${i+1}</b>${f.src?`<img src="${f.src}" alt="">`:f.t}</button>`).join(''):'<span class="emp">필름이 비어 있어요</span>';showFrame(frames.length-1)}
+function smStop(){clearInterval(smTimer);smTimer=null;$('#smPlay').textContent='▶ 영화 틀기'}
+const addF=f=>{if(frames.length>=16)return no($('#videoMsg'),'장면은 16장까지!');smStop();frames.push(f);drawFilm()};
+$('#smIn').addEventListener('change',e=>{const f=e.target.files[0];if(f)addF({src:URL.createObjectURL(f)});e.target.value=''});
+chips($('#smPre'),SMP,i=>{smStop();frames=SMP[i][1].map(t=>({t}));drawFilm();$('#smCap').textContent=SMP[i][0]},x=>x[0]);
+$('#smEm').innerHTML=SME.map(s=>`<button data-s="${s}">${s}</button>`).join('');
+$('#smEm').addEventListener('click',e=>{const b=e.target.closest('button');if(b)addF({t:b.dataset.s})});
+chips($('#smTitle'),SMT,i=>$('#smCap').textContent=SMT[i]);
+const SPD=[['느리게',600],['보통',300],['빠르게',140]];
+chips($('#smSpd'),SPD,i=>{spd=SPD[i][1];if(smTimer){smStop();run()}},x=>x[0]);
+$('#smSpd button:nth-child(2)').classList.add('sel');spd=300;
+function run(){smT=0;showFrame(0);smTimer=setInterval(()=>{smT++;showFrame(smT)},spd);$('#smPlay').textContent='■ 멈추기'}
+$('#film').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;smStop();frames.splice(+b.dataset.i,1);drawFilm()});
+$('#smClear').addEventListener('click',()=>{smStop();frames=[];drawFilm()});
+$('#smPlay').addEventListener('click',()=>{if(smTimer)return smStop();if(frames.length<4)return no($('#videoMsg'),`장면이 ${4-frames.length}장 더 필요해요!`);
+ const ov=$('#smOv');let n=3;ov.textContent=n;ov.classList.add('on');ding();const cd=setInterval(()=>{n--;if(n>0){ov.textContent=n;ding()}else if(n===0){ov.textContent='액션!'}else{clearInterval(cd);ov.classList.remove('on');smPlayed=true;$('#videoMsg').textContent='와, 그림이 움직여요!';run()}},600)});
+drawFilm();
+const RT=['우리 반 인사하기','내 장난감 소개','오늘의 날씨 예보','춤 한 동작'];
+chips($('#rTopic'),RT,i=>$('#recCap').textContent=RT[i]);
+$('#rChk').addEventListener('change',()=>{const all=[...$('#rChk').querySelectorAll('input')].every(c=>c.checked);$('#recWrap').classList.toggle('off',!all)});
+$('#recIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const sc=$('#recScreen');sc.querySelectorAll('video,.hint').forEach(x=>x.remove());const v=document.createElement('video');v.src=URL.createObjectURL(f);v.controls=true;v.playsInline=true;v.setAttribute('playsinline','');sc.prepend(v);recOk=true;$('#videoMsg').textContent='촬영 성공! ▶를 눌러 함께 봐요.'});
+$('#videoDone').addEventListener('click',()=>{const m=$('#videoMsg');if(!smPlayed&&!recOk)return no(m,'움직이는 그림을 틀어 보거나 영상을 찍어 봐요!');m.textContent=smPlayed&&recOk?'두 가지 영상을 모두 만든 멋진 감독이에요!':'멋진 감독이에요! 시간이 되면 다른 것도 해 봐요.';stamp('video')});
+
+/* 7. 전시회 */
+const WK=[['news','우리 반 뉴스','#wNews'],['toon','4컷 만화','#wToon'],['poster','포스터','#wPoster'],['emoji','이모티콘 카드','#wEmoji'],['book','사진 이야기책','#wBook'],['video','움직이는 그림','#wVideo'],['video','짧은 영상','#wRec']];
+const NEED=['news','toon','poster','emoji','book','video'];
+function drawShow(){const c=NEED.filter(k=>got[k]).length;
+ $('#cert').textContent=c>=6?'작품 6가지를 모두 만든 멋진 꼬마 미디어 작가예요!':`활동 ${c}개를 마쳤어요. ${6-c}개 더 하면 작가 도장을 받아요!`;
+ const g=$('#gal');g.innerHTML='';
+ WK.forEach(w=>{const f=document.createElement('div');f.className='frame';const t=document.createElement('div');t.className='ft';t.textContent=w[1];f.appendChild(t);
+  if(w[2]==='#wVideo'&&!frames.length||w[2]==='#wRec'&&!recOk){if(!made[w[0]])return;const em=document.createElement('div');em.className='empty';em.textContent='이번에는 만들지 않았어요';f.appendChild(em);g.appendChild(f);return}
+  if(made[w[0]]){const cl=$(w[2]).cloneNode(true);cl.removeAttribute('id');cl.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));cl.querySelectorAll('input,.chips,.ov').forEach(x=>x.remove());cl.classList.remove('off');const mi=document.createElement('div');mi.className='mini';mi.appendChild(cl);f.appendChild(mi)}
+  else{const em=document.createElement('div');em.className='empty';em.textContent=got[w[0]]?'완성했어요! (새로고침해서 그림은 사라졌어요)':'아직 만들지 않았어요';f.appendChild(em)}
+  g.appendChild(f)})}
+$('#showDone').addEventListener('click',()=>{const c=NEED.filter(k=>got[k]).length;if(c<6){ding(false);drawShow();return}stamp('show');$('#cert').textContent='꼬마 미디어 작가 도장 쾅! 정말 멋져요!'});
+
+/* 초기화 */
+$('#resetBtn').addEventListener('click',()=>$('#dlg').classList.add('on'));
+$('#dNo').addEventListener('click',()=>$('#dlg').classList.remove('on'));
+$('#dYes').addEventListener('click',()=>{got={};save();location.hash='home';location.reload()});
+
+/* 선생님 */
+const TT=[['0:00',10,'열기 · 미디어는 누가 만들까?',['“만화, 뉴스, 영상은 누가 만들었을까요?” — 사람이 생각을 담아 만들어요','오늘은 우리가 작가! 작업실 화면과 도장 모으기 안내','약속 두 가지: 찍기 전에 허락 받기, 고운 말 쓰기']],
+['0:10',15,'① 꼬마 기자',['찍어도 되는지 묻고 체크해야 사진 버튼이 열려요(초상권 첫걸음)','누가·어디서·무엇을 골라 제목 완성, 2~3명 발표']],
+['0:25',15,'② 4컷 만화가',['처음–중간–끝 순서로 이야기 짜기','짝에게 만화를 말로 들려주기']],
+['0:40',15,'③ 포스터 디자이너',['큰 제목, 큰 그림, 또렷한 색 — 멀리서도 보이게','교실 앞에서 태블릿 들고 멀리서 보이는지 확인']],
+['0:55',10,'쉬는 시간',['창밖 먼 곳 20초 보며 눈 쉬기','태블릿 화면 끄고 엎어 두기']],
+['1:05',10,'④ 이모티콘 카드',['표정으로 마음을 전해요','보내기 전에 “친구 기분이 좋을까?” 체크']],
+['1:15',10,'⑤ 사진 이야기책',['처음/가운데/끝 사진 3장 — 다음 영상 활동의 준비 단계','“사진을 아주 빨리 넘기면 어떻게 될까?” 질문으로 영상 활동 잇기']],
+['1:25',25,'⑥ 꼬마 영상 감독',['먼저 ‘그림으로 해 보기’ 예시(씨앗이 자라요)를 틀어 영상의 원리 보여 주기(3분)','스톱모션: 블록·인형을 조금씩 옮기며 6~10장 찍고 빠르기 바꿔 보기(12분)','짧은 영상: 감독 약속 3개 체크 후 10초 촬영, 모둠별로 함께 보기(10분)','시간이 부족하면 스톱모션만 해도 도장을 받아요']],
+['1:50',10,'⑦ 작품 전시회 · 닫기',['내 작품 한눈에 보기, 작가 도장 받기','가장 마음에 드는 작품 소개, 선생님이 화면 사진으로 기록']]];
+$('#tt').innerHTML=TT.map(r=>`<div class="r"><div class="tm">${r[0]}<small>${r[1]}분</small></div><div><h3 style="margin:0">${r[2]}</h3><ul>${r[3].map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`).join('');
+$('#presets').innerHTML=[5,10,15,20].map(m=>`<button data-m="${m}">${m}분</button>`).join('');
+let left=900,tid=null;
+const show=()=>{$('#clock').textContent=`${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}`};
+const stop=()=>{clearInterval(tid);tid=null};
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stop();left=+b.dataset.m*60;show()});
+$('#tGo').addEventListener('click',()=>{if(tid||left<=0)return;ding();tid=setInterval(()=>{left--;show();if(left<=0){stop();ding();setTimeout(ding,400);setTimeout(ding,800)}},1000)});
+$('#tPause').addEventListener('click',stop);
+$('#tReset').addEventListener('click',()=>{stop();left=900;show()});
+
+/* 화면 전환 */
+function route(){const v=(location.hash||'#home').slice(1);const ok=$$('.view').some(x=>x.dataset.v===v)?v:'home';
+ $$('.view').forEach(x=>x.classList.toggle('on',x.dataset.v===ok));if(ok==='show')drawShow();drawHome();scrollTo(0,0)}
+addEventListener('hashchange',route);route();show();
+}
+</script>
+</body>
+</html>
