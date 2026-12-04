@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="img/mark.png">
 <title>창의미래교육 미디어 - 영상 편집기</title>
 <style>
   :root {
@@ -30,7 +31,8 @@
   .sample small { display: block; color: var(--muted); font-size: 11px; }
   .sample button { padding: 4px 0; background: var(--bg); }
   .sicon { font-size: 18px; text-align: center; }
-  header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 700; }
+  header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  header h1 img { display: block; height: 32px; width: auto; border-radius: 5px; }
   header .sp { flex: 1; }
   .panel { background: var(--panel); overflow: auto; }
   .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
@@ -148,7 +150,7 @@
 <body>
 <div id="app">
   <header>
-    <h1>🎬 창의미래교육 미디어</h1>
+    <h1><a href="index.html" title="홈으로"><img src="img/logo.png" alt="창의미래교육" width="147" height="32"></a>미디어</h1>
     <a href="index.html" style="color:var(--muted);text-decoration:none;margin-right:8px;white-space:nowrap">홈으로</a>
     <button id="undoBtn" title="실행 취소 (Ctrl+Z)">↶ 실행취소</button>
     <button id="redoBtn" title="다시 실행 (Ctrl+Y)">↷ 다시실행</button>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4컷 만화 만들기 · 창의미래교육 미디어</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+<link rel="icon" type="image/png" href="img/mark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
@@ -23,6 +23,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px max(3vw,16px)}
 h1{font:400 clamp(30px,4vw,40px)/1.05 Jua,"Noto Sans KR",sans-serif;letter-spacing:-.01em;margin:0;flex:1 1 auto}
 h1 small{display:block;font:400 15px/1.4 "Noto Sans KR",sans-serif;color:var(--mute);margin-top:6px}
+.brand{flex:0 0 100%;display:flex}.brand img{display:block;height:40px;width:auto;border-radius:8px}
 .home{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:var(--mute);font-weight:600;font-size:15px;text-decoration:none}.home:hover{color:var(--ink)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -78,6 +79,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 </head>
 <body>
 <header>
+  <a class="brand" href="index.html" title="창의미래교육 미디어 홈"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"></a>
   <h1>4컷 만화 만들기<small>칸에 사진을 넣거나 그리기 모드로 직접 그리고, 말풍선을 끌어서 옮기세요. 꼬리 끝 파란 점을 끌면 말하는 사람을 가리켜요.</small></h1>
   <div class="tools">
     <a href="index.html" class="home">홈으로</a>
