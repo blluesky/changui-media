@@ -147,6 +147,47 @@
   .music .h.l { left: 0; } .music .h.r { right: 0; }
   header h1 { white-space: nowrap; }
   kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+
+  header > * { flex: none; }
+  header button { white-space: nowrap; }
+  /* 노트북·태블릿 가로 */
+  @media (max-width: 1200px) {
+    #app { grid-template-columns: 250px minmax(0,1fr) 260px; grid-template-rows: auto minmax(0,1fr) 250px; }
+    header { flex-wrap: wrap; padding: 6px 10px; row-gap: 6px; }
+    header label { display: none; }
+  }
+  @media (max-height: 760px) and (min-width: 861px) { #app { grid-template-rows: auto minmax(0,1fr) 220px; } }
+  /* 태블릿 세로·휴대폰: 위에서 아래로 쌓고 화면을 내려 보기 */
+  @media (max-width: 860px) {
+    html, body { height: auto; overflow: auto; }
+    #app { height: auto; grid-template-columns: minmax(0,1fr); grid-template-rows: none;
+      grid-template-areas: "top" "view" "tl" "media" "insp"; }
+    header { position: sticky; top: 0; z-index: 30; }
+    header h1 { margin-right: 4px; font-size: 14px; }
+    header h1 img { height: 28px; }
+    header .sp { display: none; }
+    #resSel { flex: 1 1 140px; min-width: 0; }
+    #stage { flex: none; padding: 8px; min-height: 0; }
+    #preview { max-height: 62vh; }
+    #mediaView { position: fixed; }
+    #controls { flex-wrap: wrap; }
+    #timecode { min-width: 0; }
+    #tl { height: 260px; }
+    #tlBar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+    #tlBar button { white-space: nowrap; }
+    #media, #insp { border: 0; border-top: 1px solid var(--line); overflow: visible; }
+    #media { min-height: 220px; }
+    #insp { padding-bottom: 40px; }
+  }
+  @media (max-width: 860px) and (max-height: 500px) { #preview { max-height: 72vh; } header { position: static; } }
+  @media (max-width: 480px) {
+    header h1 { flex: 1 0 auto; }
+    #undoBtn, #redoBtn { padding: 6px 10px; font-size: 15px; }
+    #undoBtn .t, #redoBtn .t { display: none; }
+    header > a[href="index.html"]:not(:first-child) { display: none; }
+    #tlBar .sp { display: none; }
+    #zoom { width: 100px !important; }
+  }
 </style>
 </head>
 <body>
@@ -154,8 +195,8 @@
   <header>
     <h1><a href="index.html" title="홈으로"><img src="img/logo.png" alt="창의미래교육" width="147" height="32"></a>미디어</h1>
     <a href="index.html" style="color:var(--muted);text-decoration:none;margin-right:8px;white-space:nowrap">홈으로</a>
-    <button id="undoBtn" title="실행 취소 (Ctrl+Z)">↶ 실행취소</button>
-    <button id="redoBtn" title="다시 실행 (Ctrl+Y)">↷ 다시실행</button>
+    <button id="undoBtn" title="실행 취소 (Ctrl+Z)">↶<span class="t"> 실행취소</span></button>
+    <button id="redoBtn" title="다시 실행 (Ctrl+Y)">↷<span class="t"> 다시실행</span></button>
     <span class="sp"></span>
     <label style="color:var(--muted)">출력 크기</label>
     <select id="resSel">

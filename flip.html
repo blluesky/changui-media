@@ -53,7 +53,49 @@
   .over div { background: #fff; border-radius: 14px; padding: 20px 24px; min-width: 280px; text-align: center; }
   progress { width: 100%; height: 14px; accent-color: var(--acc); }
   .playing #view { cursor: default; }
-  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+  /* 큰 화면: 그림판·장면 줄은 왼쪽, 도구는 오른쪽. 그림판이 화면 높이를 넘지 않게 */
+  main { grid-template-areas: "stage side" "strip side"; grid-template-rows: auto 1fr; }
+  .strip { align-self: start; }
+  .stage { grid-area: stage; }
+  .side { grid-area: side; }
+  .strip { grid-area: strip; grid-column: auto; }
+  #view { max-width: max(320px, calc((100dvh - 400px) * 16 / 9)); margin: 0 auto; }
+  .bar { max-width: max(320px, calc((100dvh - 400px) * 16 / 9)); margin-left: auto; margin-right: auto; }
+  @media (min-width: 1500px) { main { grid-template-columns: minmax(0, 1fr) 330px; } }
+  /* 태블릿 세로·휴대폰: 그림판 → 도구 → 장면 줄 → 나머지 */
+  @media (max-width: 900px) {
+    main { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+    .side { display: contents; }
+    .strip { align-self: stretch; }
+    .stage { order: 1; } .side > .card:first-child { order: 2; } .strip { order: 3; } .side > .card { order: 4; }
+    #view, .bar { max-width: max(300px, calc((100dvh - 170px) * 16 / 9)); }
+    .stage { position: sticky; top: 0; z-index: 5; }
+  }
+  @media (max-width: 600px) {
+    header { padding: 8px 12px; gap: 10px; }
+    header img { height: 32px; }
+    header h1 { font-size: 17px; }
+    .bar .t { display: none; }
+    .bar #undo, .bar #redo { font-size: 17px; }
+    header h1 small { display: none; }
+    main { padding: 0 8px 12px; gap: 10px; }
+    .stage { padding: 6px; border-radius: 10px; }
+    .bar { gap: 6px; margin-top: 6px; }
+    .bar button { padding: 0 10px; }
+    .count { min-width: 52px; }
+    .strip .fr canvas { width: 96px; height: 54px; }
+    .strip .add { width: 56px; height: 60px; }
+    .sw { width: 36px; height: 36px; }
+  }
+  /* 휴대폰 가로: 높이가 낮으니 머리말을 줄이고 그림판을 고정하지 않음 */
+  @media (max-height: 500px) {
+    header { padding: 4px 12px; }
+    header img { height: 28px; }
+    header h1 { font-size: 17px; }
+    header h1 small { display: none; }
+    .stage { position: static; }
+    #view, .bar { max-width: max(300px, calc((100dvh - 110px) * 16 / 9)); }
+  }
 </style>
 </head>
 <body>
@@ -71,8 +113,8 @@
       <button id="next" title="다음 장면 (→)">▶</button>
       <button id="play" class="main" title="재생 (Space)">▶ 재생</button>
       <span class="sp"></span>
-      <button id="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
-      <button id="redo" title="다시 (Ctrl+Y)">↷ 다시</button>
+      <button id="undo" title="되돌리기 (Ctrl+Z)">↶<span class="t"> 되돌리기</span></button>
+      <button id="redo" title="다시 (Ctrl+Y)">↷<span class="t"> 다시</span></button>
     </div>
   </section>
   <aside class="side">
