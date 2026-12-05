@@ -107,6 +107,20 @@
   .tabs { display: flex; position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); }
   .tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 10px 2px; font-size: 11px; color: var(--muted); white-space: nowrap; border-bottom: 2px solid transparent; }
   .tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+  .vbox { margin: 6px 10px 12px; }
+  .vbox textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: inherit; font: 14px/1.6 'Malgun Gothic', sans-serif; padding: 8px; resize: vertical; }
+  .vbox select { width: 100%; }
+  .vlab { color: var(--muted); font-size: 11px; margin: 8px 0 4px; }
+  .vvoices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .vvoices button { padding: 5px 0; font-size: 11px; white-space: nowrap; }
+  .vvoices button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .vbtns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 6px; margin-top: 8px; }
+  .vbtns button { padding: 8px 4px; white-space: nowrap; }
+  .vstatus { margin-top: 8px; color: var(--muted); font-size: 12px; min-height: 18px; }
+  .vstatus.warn { color: var(--danger); }
+  #vProg { width: 100%; height: 8px; accent-color: var(--accent); margin-top: 4px; }
+  #vProg[hidden] { display: none; }
+  .vnote { color: var(--muted); font-size: 11px; margin: 8px 0 0; }
   .dropbox { margin: 10px; border: 2px dashed var(--line); border-radius: 8px; padding: 16px 10px; text-align: center; color: var(--muted); cursor: pointer; }
   .dropbox:hover { border-color: var(--accent); color: var(--text); }
   .card { margin: 8px 10px; padding: 8px 10px; background: var(--panel2); border-radius: 6px; }
@@ -210,7 +224,7 @@
 
   <section id="media" class="panel">
     <nav class="tabs">
-      <button data-tab="files" class="on">🎞 미디어</button><button data-tab="bgm">🎵 배경음악</button><button data-tab="emoji">😀 배경 이모지</button>
+      <button data-tab="files" class="on">🎞 미디어</button><button data-tab="bgm">🎵 배경음악</button><button data-tab="emoji">😀 이모지</button><button data-tab="voice">🗣 목소리</button>
     </nav>
     <div data-pane="files">
       <div id="drop">📁 클릭하거나 영상·이미지 파일을<br>여기로 끌어다 놓으세요</div>
@@ -227,6 +241,20 @@
       <div id="bgmList"></div>
     </div>
     <div data-pane="emoji" hidden><div id="stickerPane"></div></div>
+    <div data-pane="voice" hidden>
+      <div class="subhead">AI 목소리로 내레이션 만들기</div>
+      <div class="vbox">
+        <textarea id="vText" rows="5" maxlength="1500" placeholder="읽을 글을 써 주세요. 문장 끝에 마침표를 넣으면 더 자연스러워요.">안녕하세요! 지금부터 우리 반 영상을 시작할게요.</textarea>
+        <div class="vlab">목소리</div>
+        <div class="vvoices" id="vVoices"></div>
+        <div class="row"><label>빠르기</label><input type="range" id="vSpeed" min="0.7" max="1.5" step="0.05" value="1.05"><span class="val" id="vSpeedV">1.05</span></div>
+        <div class="row wide"><label>품질</label><select id="vSteps"><option value="3">빠르게</option><option value="6" selected>보통</option><option value="12">좋게</option></select></div>
+        <div class="vbtns"><button id="vPreview">▶ 미리 듣기</button><button class="primary" id="vAdd">＋ 재생 위치에 넣기</button></div>
+        <div id="vStatus" class="vstatus">처음 한 번은 AI 목소리 모델(약 260MB)을 내려받아요. 한 번 받으면 다음부터는 빨라요.</div>
+        <progress id="vProg" max="1" hidden></progress>
+        <p class="vnote">넣은 목소리는 타임라인의 음악 줄에 생기고, ‘배경음악’ 탭에서 볼륨과 시작 시간을 바꿀 수 있어요. 글과 목소리는 이 컴퓨터 안에서만 만들어요.</p>
+      </div>
+    </div>
   </section>
 
   <section id="view">
@@ -1580,17 +1608,19 @@ $('#mvAdd').onclick = () => { const id = viewId; closeMedia(); if (id !== null) 
 
 // ---------- 배경음악 ----------
 const bgmEls = new Map();   // id -> { buffer, gain, src, t0, pos0, loop }
-async function loadBgm(file, sample = false) {
+async function loadBgm(file, sample = false, voice = null) {
   ensureAudio();
   const buffer = await audioCtx.decodeAudioData(await file.arrayBuffer());   // 통째로 읽어 두어 늦지 않게 소리를 낸다
   const gain = audioCtx.createGain(); gain.gain.value = 0;
   gain.connect(audioCtx.destination); gain.connect(recDest);
   commit();
   const b = { id: uid++, name: file.name, dur: buffer.duration, volume: 0.4, start: 0, len: null, offset: 0, loop: true, fadeIn: 0, fadeOut: 2, sample };   // len null: 영상 끝까지
-  bgmEls.set(b.id, { buffer, gain, src: null, t0: 0, pos0: 0, loop: true });
-  b.start = placeMusic();
+  if (voice) Object.assign(b, { volume: 1, loop: false, fadeOut: 0, voice: true });
+  bgmEls.set(b.id, { buffer, gain, src: null, t0: 0, pos0: 0, loop: b.loop });
+  b.start = voice ? Math.max(0, voice.at) : placeMusic();
   state.bgm.push(b);
-  renderBgm(); showTab('bgm');
+  renderBgm(); if (!voice) showTab('bgm');
+  return b;
 }
 // 새 음악이 시작할 자리를 정한다. 영상 끝까지 자동으로 깔린 곡은 그 자리에서 끊어 서로 겹치지 않게 한다
 function placeMusic() {
@@ -1611,7 +1641,7 @@ function placeMusic() {
 }
 function renderBgm() {
   $('#bgmList').innerHTML = state.bgm.map(b => `<div class="card" data-bgm="${b.id}">
-    <div class="name" title="${escapeHtml(b.name)}">🎵 ${escapeHtml(b.name)}</div>
+    <div class="name" title="${escapeHtml(b.name)}">${b.voice ? "🗣" : "🎵"} ${escapeHtml(b.name)}</div>
     <div style="color:var(--muted);font-size:11px">길이 ${fmt(b.dur)}</div>
     ${rangeRow('data-b="volume"', '볼륨', 0, 1, 0.05, b.volume, '')}
     <div class="row"><label>시작 시간</label><input type="number" data-b="start" min="0" step="0.5" value="${b.start}"><span class="val">초</span></div>
@@ -1637,7 +1667,7 @@ function renderMusic() {
     const len = bgmLen(b), over = state.clips.length ? clamp(b.start + len - total, 0, len) : 0;
     return `<div class="music${b.id === state.selBgm ? ' sel' : ''}" data-mid="${b.id}" style="left:${b.start * pps}px;width:${Math.max(22, len * pps)}px;top:${i * 34}px">
       ${over > 0.01 ? `<div class="over" style="width:${over * pps}px" title="영상이 끝난 뒤라 들리지 않아요"></div>` : ''}
-      <div class="mname">🎵 ${escapeHtml(b.name)} · ${len.toFixed(1)}s${b.loop && len > b.dur - b.offset + 0.05 ? ' · 반복' : ''}</div>
+      <div class="mname">${b.voice ? "🗣" : "🎵"} ${escapeHtml(b.name)} · ${len.toFixed(1)}s${b.loop && len > b.dur - b.offset + 0.05 ? ' · 반복' : ''}</div>
       <div class="h l" data-mh="l"></div><div class="h r" data-mh="r"></div></div>`;
   }).join('');
   renderEmojiBars();
@@ -2140,6 +2170,65 @@ renderBgm(); renderStickers();
 
 refreshAll();
 requestAnimationFrame(tick);
+
+// ---------- AI 목소리 (내레이션) ----------
+{
+  let TTS = null, vVoice = localStorage.getItem('tts.voice') || 'F1', vJob = 0, last = null, busy = false;
+  const VOICES = [['F1', '여1'], ['F2', '여2'], ['F3', '여3'], ['F4', '여4'], ['F5', '여5'], ['M1', '남1'], ['M2', '남2'], ['M3', '남3'], ['M4', '남4'], ['M5', '남5']];
+  $('#vVoices').innerHTML = VOICES.map(([k, n]) => `<button data-v="${k}" class="${k === vVoice ? 'on' : ''}" title="${n.replace('여', '여자 ').replace('남', '남자 ')}">${n}</button>`).join('');
+  $('#vVoices').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; vVoice = b.dataset.v; localStorage.setItem('tts.voice', vVoice); $('#vVoices').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#vSpeed').oninput = e => { $('#vSpeedV').textContent = (+e.target.value).toFixed(2); };
+  const msg = (t, warn) => { $('#vStatus').textContent = t; $('#vStatus').classList.toggle('warn', !!warn); };
+  const prog = v => { const p = $('#vProg'); if (v == null) p.hidden = true; else { p.hidden = false; if (v < 0) p.removeAttribute('value'); else p.value = v; } };
+  const preview = new Audio();
+  // 목소리 탭을 처음 열 때, 모델을 이미 받아 둔 브라우저라면 미리 켜 둔다
+  let warmed = false;
+  document.querySelector('[data-tab=voice]').addEventListener('click', async () => {
+    if (warmed) return; warmed = true;
+    TTS = TTS || await import('./tts-engine.js');
+    if (TTS.isReady() || !await TTS.isCached()) return;
+    TTS.load((m, p) => { if (!busy) { msg(m); prog(p); } }).then(() => { if (!busy) { prog(null); msg('AI 목소리가 준비됐어요.'); } }).catch(() => {});
+  });
+  async function make() {
+    const text = $('#vText').value.trim(), opt = { voice: vVoice, steps: +$('#vSteps').value, speed: +$('#vSpeed').value };
+    const key = JSON.stringify([text, opt]);
+    if (last && last.key === key) return last;
+    if (!text) { msg('읽을 글을 먼저 써 주세요.', true); $('#vText').focus(); return null; }
+    TTS = TTS || await import('./tts-engine.js');
+    if (!TTS.chunks(text).length) { msg('읽을 글을 먼저 써 주세요.', true); return null; }
+    const my = ++vJob;
+    const r = await TTS.speak(text, { ...opt, onStatus: (m, p) => { if (my === vJob) { msg(m); prog(p); } }, isCancelled: () => my !== vJob });
+    if (!r) return null;
+    prog(null);
+    return last = { key, text, blob: TTS.toWav(r.samples, r.sr), dur: r.samples.length / r.sr };
+  }
+  async function run(fn) {
+    if (busy || state.exporting) return;
+    busy = true; $('#vPreview').disabled = $('#vAdd').disabled = true;
+    try { await fn(); }
+    catch (e) { console.error(e); prog(null); msg('목소리를 만들지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.', true); }
+    finally { busy = false; $('#vPreview').disabled = $('#vAdd').disabled = false; }
+  }
+  $('#vPreview').onclick = () => {
+    if (!preview.paused) { preview.pause(); $('#vPreview').textContent = '▶ 미리 듣기'; return; }
+    run(async () => {
+      const v = await make(); if (!v) return;
+      if (state.playing) pause();
+      if (preview.src) URL.revokeObjectURL(preview.src);
+      preview.src = URL.createObjectURL(v.blob); preview.play().catch(() => {});
+      $('#vPreview').textContent = '■ 그만 듣기'; msg(`미리 듣는 중 · 길이 ${v.dur.toFixed(1)}초`);
+    });
+  };
+  preview.onended = () => { $('#vPreview').textContent = '▶ 미리 듣기'; };
+  $('#vAdd').onclick = () => run(async () => {
+    const v = await make(); if (!v) return;
+    preview.pause(); $('#vPreview').textContent = '▶ 미리 듣기';
+    const name = '목소리: ' + (v.text.length > 14 ? v.text.slice(0, 14) + '…' : v.text);
+    const b = await loadBgm(new File([v.blob], name + '.wav', { type: 'audio/wav' }), false, { at: state.time });
+    b.name = name; state.selBgm = b.id; renderBgm(); updateButtons();
+    msg(`${fmt(b.start)}부터 ${v.dur.toFixed(1)}초 동안 들어가요. 막대를 끌어 자리를 옮길 수 있어요.`);
+  });
+}
 </script>
 </body>
 </html>

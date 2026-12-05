@@ -43,6 +43,18 @@
   .cutout::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 3px dashed var(--ink); }
   .cutout i { position: absolute; left: 50%; bottom: -8%; width: 42%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50% 50% 0 0; background: var(--teal); z-index: 1; }
   .cutout b { position: absolute; left: 50%; top: 14%; width: 24%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #f6c59e; border: 3px solid var(--ink); z-index: 2; }
+  .ttsec { background: #e3f4f0; padding: 64px 0; }
+  .ttsec .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
+  .ttsec p { margin: 0 0 24px; }
+  .ttsec .btn { background: #0f8a7e; }
+  .ttsec .btn:hover { background: var(--ink); }
+  .bubble { background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 22px 24px; font-weight: 700; font-size: 20px; position: relative; }
+  .bubble::after { content: ""; position: absolute; left: 40px; bottom: -16px; width: 26px; height: 26px; background: #fff; border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink); transform: rotate(45deg); }
+  .wave { display: flex; gap: 6px; align-items: center; height: 60px; margin: 30px 0 0 24px; }
+  .wave i { width: 10px; border-radius: 5px; background: #0f8a7e; animation: wv 1s ease-in-out infinite; }
+  .wave i:nth-child(odd) { animation-delay: -.5s; } .wave i:nth-child(3n) { animation-delay: -.25s; }
+  @keyframes wv { 0%, 100% { height: 14px; } 50% { height: 56px; } }
+  @media (prefers-reduced-motion: reduce) { .wave i { animation: none; height: 36px; } }
   .flip { background: var(--ink); color: #fff; padding: 64px 0; }
   .flip .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
   .flip p { margin: 0 0 24px; opacity: .9; }
@@ -84,11 +96,11 @@
   .how li::marker { font-weight: 800; color: var(--coral); }
   .how .tips { max-width: 680px; margin: 28px 0 32px; color: var(--sub); }
   footer { border-top: 1px solid #e6dcc4; padding: 24px 0; font-size: 14px; color: var(--sub); }
-  @media (max-width: 760px) { .bgr .wrap { grid-template-columns: minmax(0, 1fr); } .flip .wrap { grid-template-columns: minmax(0, 1fr); } .kids .wrap { grid-template-columns: minmax(0, 1fr); } .acts { order: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); } nav { flex: 1 0 100%; flex-wrap: wrap; gap: 6px 14px; font-size: 15px; } header .btn { margin-left: auto; padding: 8px 12px; } .comic .wrap { grid-template-columns: minmax(0, 1fr); } header .wrap { flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; } .logo { flex: 1 0 100%; } .logo img { height: 34px; } nav { flex: 1; justify-content: space-between; } nav a { white-space: nowrap; } .hero, dl { grid-template-columns: minmax(0, 1fr); } .hero { padding-top: 20px; } header .btn { padding: 9px 14px; } }
+  @media (max-width: 760px) { .ttsec .wrap { grid-template-columns: minmax(0, 1fr); } .bgr .wrap { grid-template-columns: minmax(0, 1fr); } .flip .wrap { grid-template-columns: minmax(0, 1fr); } .kids .wrap { grid-template-columns: minmax(0, 1fr); } .acts { order: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); } nav { flex: 1 0 100%; flex-wrap: wrap; gap: 6px 14px; font-size: 15px; } header .btn { margin-left: auto; padding: 8px 12px; } .comic .wrap { grid-template-columns: minmax(0, 1fr); } header .wrap { flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; } .logo { flex: 1 0 100%; } .logo img { height: 34px; } nav { flex: 1; justify-content: space-between; } nav a { white-space: nowrap; } .hero, dl { grid-template-columns: minmax(0, 1fr); } .hero { padding-top: 20px; } header .btn { padding: 9px 14px; } }
 </style>
 </head>
 <body>
-<header><div class="wrap"><a class="logo" href="index.html"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"><span>미디어</span></a><nav><a class="nav" href="comic.html">💬 4컷 만화</a><a class="nav" href="kids.html">🖍️ 꼬마 작가</a><a class="nav" href="flip.html">🎞️ 플립북</a><a class="nav" href="bg.html">🪄 배경 지우기</a><a class="btn" href="editor.html">편집기 열기</a></nav></div></header>
+<header><div class="wrap"><a class="logo" href="index.html"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"><span>미디어</span></a><nav><a class="nav" href="comic.html">💬 4컷 만화</a><a class="nav" href="kids.html">🖍️ 꼬마 작가</a><a class="nav" href="flip.html">🎞️ 플립북</a><a class="nav" href="bg.html">🪄 배경 지우기</a><a class="nav" href="tts.html">🗣 목소리</a><a class="btn" href="editor.html">편집기 열기</a></nav></div></header>
 <main>
   <section class="wrap hero">
     <div>
@@ -148,6 +160,14 @@
       <p>사진을 올리거나 복사해서 붙여넣으면 AI가 배경을 한 번에 지워 줘요. 투명한 PNG로 저장하거나 바로 복사해서 발표 자료와 영상에 붙일 수 있어요. 사진은 내 컴퓨터 밖으로 나가지 않아요.</p>
       <a class="btn" href="bg.html">배경 지우러 가기</a>
     </div>
+  </div></section>
+  <section class="ttsec"><div class="wrap">
+    <div>
+      <h2>글 읽어 주는 목소리</h2>
+      <p>글을 쓰면 AI가 자연스러운 목소리로 읽어 줘요. 여자·남자 목소리 10가지 중에서 고르고, 소리 파일로 저장하거나 영상 편집기의 ‘목소리’ 탭에서 바로 내레이션으로 넣을 수 있어요.</p>
+      <a class="btn" href="tts.html">목소리 만들기</a>
+    </div>
+    <div aria-hidden="true"><div class="bubble">안녕하세요! 우리 반 영상을 시작할게요.</div><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
   </div></section>
   <section class="how"><div class="wrap">
     <h2>만드는 순서</h2>

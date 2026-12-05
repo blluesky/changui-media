@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>글 읽어 주는 목소리 (TTS) · 창의미래교육 미디어</title>
+<link rel="icon" type="image/png" href="img/mark.png">
+<style>
+  :root { --bg: #eef6f4; --panel: #ffffff; --ink: #1d2433; --mute: #5f6b7a; --line: #d3e2de; --acc: #0f8a7e; --acc2: #2f6bff; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.6 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); cursor: pointer; font-weight: 700; white-space: nowrap; }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:disabled { opacity: .45; cursor: default; }
+  button[aria-pressed=true], button[aria-selected=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main { background: var(--acc); color: #fff; border-color: var(--acc); }
+  button.main:hover:not(:disabled) { background: #0b7268; border-color: #0b7268; }
+  :focus-visible { outline: 3px solid var(--acc2); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px max(2vw, 14px); }
+  header img { display: block; height: 40px; width: auto; border-radius: 8px; }
+  header h1 { margin: 0; font-size: 24px; flex: 1; }
+  header h1 small { font-size: 14px; font-weight: 400; color: var(--mute); margin-left: 8px; }
+  .home { color: var(--mute); text-decoration: none; font-weight: 700; }
+  .home:hover { color: var(--ink); }
+  main { padding: 0 max(2vw, 14px) 28px; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  .card { background: var(--panel); border-radius: 16px; padding: 16px; border: 1px solid var(--line); }
+  .card h2 { font-size: 16px; margin: 0 0 10px; }
+  textarea { width: 100%; min-height: 280px; resize: vertical; border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; font-size: 18px; line-height: 1.7; background: #fbfdfc; }
+  textarea:focus { outline: none; border-color: var(--acc); }
+  .meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--mute); font-size: 13px; margin-top: 6px; }
+  .ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ex button { min-height: 34px; font-size: 13px; padding: 0 10px; font-weight: 400; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+  .tabs button { min-height: 54px; line-height: 1.25; white-space: normal; }
+  .tabs small { display: block; font-weight: 400; font-size: 12px; opacity: .8; }
+  .voices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .voices button { padding: 0; min-height: 40px; font-size: 14px; }
+  .lab { font-size: 13px; color: var(--mute); margin: 12px 0 6px; font-weight: 700; }
+  label.rng { display: grid; grid-template-columns: 56px 1fr 46px; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+  label.rng input { width: 100%; accent-color: var(--acc); }
+  label.rng output { text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; }
+  select { width: 100%; min-height: 40px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; background: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .grow { flex: 1; }
+  .note { font-size: 13px; color: var(--mute); margin: 10px 0 0; }
+  .status { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #f1f7f5; font-size: 14px; min-height: 44px; }
+  .status[hidden] { display: none; }
+  progress { width: 100%; height: 12px; accent-color: var(--acc); margin-top: 6px; display: block; }
+  progress[hidden] { display: none; }
+  audio { width: 100%; margin-top: 12px; }
+  audio[hidden] { display: none; }
+  [data-pane][hidden] { display: none; }
+  .warn { color: #a3361a; }
+  #reading { font-size: 14px; margin-top: 10px; padding: 8px 10px; background: #fff7d6; border-radius: 8px; }
+  #reading[hidden] { display: none; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } textarea { min-height: 200px; } }
+  @media (max-width: 600px) {
+    header { padding: 8px 12px; gap: 10px; }
+    header img { height: 32px; }
+    header h1 { font-size: 19px; }
+    header h1 small { display: none; }
+    main { padding: 0 8px 20px; }
+    .card { padding: 12px; }
+    textarea { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" title="창의미래교육 미디어 홈"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"></a>
+  <h1>글 읽어 주는 목소리 <small>글을 쓰면 목소리로 읽어 줘요 (TTS)</small></h1>
+  <a class="home" href="index.html">홈으로</a>
+</header>
+<main>
+  <section class="card">
+    <h2>읽을 글</h2>
+    <textarea id="text" maxlength="3000" placeholder="여기에 읽을 글을 써 주세요.">안녕하세요! 오늘은 우리 반이 만든 영상을 소개할게요. 끝까지 재미있게 봐 주세요.</textarea>
+    <div class="meta"><span>문장 끝에 마침표(.)나 물음표(?)를 넣으면 더 자연스럽게 읽어요.</span><span id="cnt">0 / 3000자</span></div>
+    <div class="ex" aria-label="예시 글">
+      <button data-ex="안녕하세요! 오늘은 우리 반이 만든 영상을 소개할게요. 끝까지 재미있게 봐 주세요.">👋 영상 인사</button>
+      <button data-ex="옛날 옛적, 깊은 숲속에 작은 토끼 한 마리가 살았어요. 토끼는 매일 아침 친구들에게 인사를 했답니다.">📖 동화</button>
+      <button data-ex="오늘의 뉴스입니다. 우리 학교 운동장에 예쁜 꽃밭이 새로 생겼습니다. 학생들은 모두 기뻐했습니다.">📰 뉴스</button>
+      <button data-ex="지구를 지키는 방법은 어렵지 않아요. 쓰레기를 줄이고, 물을 아껴 쓰고, 가까운 곳은 걸어서 가요.">🌍 발표</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabAi" aria-selected="true" aria-controls="paneAi">🤖 AI 목소리<small>파일로 저장할 수 있어요</small></button>
+      <button role="tab" id="tabSys" aria-selected="false" aria-controls="paneSys">🔊 기기 목소리<small>바로 들어요 (저장은 안 돼요)</small></button>
+    </div>
+
+    <div data-pane id="paneAi" role="tabpanel" aria-labelledby="tabAi">
+      <div class="lab">목소리</div>
+      <div class="voices" id="voices" role="group" aria-label="목소리 고르기"></div>
+      <label class="rng">빠르기 <input type="range" id="aiSpeed" min="0.7" max="1.5" step="0.05" value="1.05"><output id="aiSpeedV">1.05</output></label>
+      <div class="lab">품질</div>
+      <select id="steps"><option value="3">빠르게 (조금 거칠어요)</option><option value="6" selected>보통</option><option value="12">좋게 (시간이 더 걸려요)</option></select>
+      <div class="row">
+        <button class="main grow" id="aiMake">▶ 목소리 만들기</button>
+        <button id="aiStop" hidden>■ 멈춤</button>
+      </div>
+      <audio id="audio" controls hidden></audio>
+      <div class="row">
+        <button class="grow" id="saveWav" disabled>⬇ 소리 파일(WAV) 저장</button>
+      </div>
+      <div class="status" id="aiStatus" role="status">처음 한 번은 AI 목소리 모델(약 260MB)을 내려받아요. 와이파이에서 해 주세요. 한 번 받으면 이 브라우저에 남아 다음부터는 빨라요.</div>
+      <progress id="aiProg" max="1" hidden></progress>
+      <p class="note">글과 목소리는 서버로 보내지 않고 이 컴퓨터 안에서 만들어요. 영상에 넣으려면 영상 편집기의 ‘🗣 목소리’ 탭에서 바로 만들어 넣거나, 저장한 WAV 파일을 ‘배경음악 → 내 음악’에 넣으세요.</p>
+      <p class="note">AI 목소리: Supertone ‘Supertonic 2’ (OpenRAIL 라이선스). 다른 사람인 척 속이는 데 쓰면 안 돼요.</p>
+    </div>
+
+    <div data-pane id="paneSys" role="tabpanel" aria-labelledby="tabSys" hidden>
+      <div class="lab">목소리</div>
+      <select id="sysVoice"></select>
+      <label class="rng">빠르기 <input type="range" id="sysRate" min="0.5" max="2" step="0.1" value="1"><output id="sysRateV">1.0</output></label>
+      <label class="rng">높낮이 <input type="range" id="sysPitch" min="0" max="2" step="0.1" value="1"><output id="sysPitchV">1.0</output></label>
+      <div class="row">
+        <button class="main grow" id="sysPlay">▶ 읽기</button>
+        <button id="sysPause" disabled>⏸ 잠깐</button>
+        <button id="sysStop" disabled>■ 멈춤</button>
+      </div>
+      <div id="reading" hidden></div>
+      <div class="status" id="sysStatus" role="status"></div>
+      <p class="note">컴퓨터나 휴대폰에 들어 있는 목소리라 내려받을 것이 없어요. 목소리 종류는 기기마다 달라요. 파일로 남기려면 ‘AI 목소리’를 쓰세요.</p>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+import * as TTS from './tts-engine.js';
+const chunks = TTS.chunks;
+
+// ---------- 글 ----------
+const text = $('text');
+const count = () => { $('cnt').textContent = `${text.value.length} / 3000자`; };
+text.addEventListener('input', count); count();
+document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { text.value = b.dataset.ex; count(); text.focus(); });
+
+// ---------- 탭 ----------
+const tab = which => {
+  for (const [t, p] of [['tabAi', 'paneAi'], ['tabSys', 'paneSys']]) { const on = t === which; $(t).setAttribute('aria-selected', on); $(p).hidden = !on; }
+  if (which === 'tabAi') sysStop();
+};
+$('tabAi').onclick = () => tab('tabAi'); $('tabSys').onclick = () => tab('tabSys');
+
+// ======================= AI 목소리 (Supertonic 2) =======================
+let voice = localStorage.getItem('tts.voice') || 'F1';
+$('voices').innerHTML = TTS.VOICES.map(([k, n]) => `<button data-v="${k}" aria-pressed="${k === voice}">${n}</button>`).join('');
+$('voices').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; voice = b.dataset.v; localStorage.setItem('tts.voice', voice); $('voices').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('aiSpeed').oninput = e => { $('aiSpeedV').textContent = (+e.target.value).toFixed(2); };
+
+let wavBlob = null, wavUrl = null, job = 0;
+TTS.isCached().then(ok => { if (ok && !TTS.isReady()) TTS.load((m, p) => { if (!job) { aiMsg(m); prog(p); } }).then(() => { if (!job) { prog(null); aiMsg('AI 목소리가 준비됐어요. ‘목소리 만들기’를 누르세요.'); } }).catch(() => {}); });
+const aiMsg = (t, warn) => { $('aiStatus').hidden = false; $('aiStatus').textContent = t; $('aiStatus').classList.toggle('warn', !!warn); };
+const prog = v => { if (v == null) $('aiProg').hidden = true; else { $('aiProg').hidden = false; if (v < 0) $('aiProg').removeAttribute('value'); else $('aiProg').value = v; } };
+$('aiMake').onclick = async () => {
+  if (!chunks(text.value).length) { aiMsg('읽을 글을 먼저 써 주세요.', true); text.focus(); return; }
+  const my = ++job;
+  $('aiMake').disabled = true; $('aiStop').hidden = false; $('saveWav').disabled = true; $('audio').pause();
+  try {
+    const t0 = performance.now();
+    const r = await TTS.speak(text.value, { voice, steps: +$('steps').value, speed: +$('aiSpeed').value, onStatus: (m, p) => { if (my === job) { aiMsg(m); prog(p); } }, isCancelled: () => my !== job });
+    if (!r || my !== job) return;
+    wavBlob = TTS.toWav(r.samples, r.sr);
+    if (wavUrl) URL.revokeObjectURL(wavUrl);
+    wavUrl = URL.createObjectURL(wavBlob);
+    const a = $('audio'); a.src = wavUrl; a.hidden = false; a.play().catch(() => {});
+    $('saveWav').disabled = false; prog(null);
+    aiMsg(`다 만들었어요. 길이 ${(r.samples.length / r.sr).toFixed(1)}초 · ${((performance.now() - t0) / 1000).toFixed(1)}초 걸림${TTS.device() === 'webgpu' ? '' : ' (이 컴퓨터는 그래픽 가속 없이 만들어서 조금 느릴 수 있어요)'}`);
+  } catch (e) {
+    console.error(e); prog(null);
+    if (my === job) aiMsg('AI 목소리를 만들지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요. 안 되면 ‘기기 목소리’로 들어 보세요.', true);
+  } finally {
+    if (my === job) { $('aiMake').disabled = false; $('aiStop').hidden = true; }
+  }
+};
+$('aiStop').onclick = () => { job++; $('aiMake').disabled = false; $('aiStop').hidden = true; prog(null); aiMsg('멈췄어요.'); };
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+$('saveWav').onclick = () => {
+  if (!wavBlob) return;
+  const a = document.createElement('a'); a.href = wavUrl; a.download = `목소리_${stamp()}.wav`; document.body.appendChild(a); a.click(); a.remove();
+  aiMsg('소리 파일을 저장했어요.');
+};
+
+// ======================= 기기 목소리 (Web Speech) =======================
+const synthOK = 'speechSynthesis' in window;
+let sysVoices = [], speakQ = [], speaking = false;
+function listVoices() {
+  if (!synthOK) return;
+  const all = speechSynthesis.getVoices();
+  sysVoices = all.filter(v => /^ko/i.test(v.lang));
+  const sorted = [...sysVoices].sort((a, b) => (/natural|online|neural/i.test(b.name) - /natural|online|neural/i.test(a.name)));
+  sysVoices = sorted;
+  $('sysVoice').innerHTML = sysVoices.length
+    ? sysVoices.map((v, i) => `<option value="${i}">${v.name.replace(/^Microsoft /, '').replace(/ - Korean \(Korea\)/, '')}${/natural|online|neural/i.test(v.name) ? ' ✨' : ''}</option>`).join('')
+    : '<option>한국어 목소리를 찾지 못했어요</option>';
+  $('sysStatus').textContent = sysVoices.length ? `이 기기에서 쓸 수 있는 한국어 목소리 ${sysVoices.length}개 (✨는 더 자연스러운 목소리)` : (all.length ? '이 기기에는 한국어 목소리가 없어요. 기본 목소리로 읽어요.' : '목소리를 불러오는 중…');
+}
+if (synthOK) { listVoices(); speechSynthesis.addEventListener?.('voiceschanged', listVoices); setTimeout(listVoices, 800); }
+else { $('sysStatus').textContent = '이 브라우저는 기기 목소리를 지원하지 않아요. AI 목소리를 써 주세요.'; $('sysPlay').disabled = true; }
+$('sysRate').oninput = e => { $('sysRateV').textContent = (+e.target.value).toFixed(1); };
+$('sysPitch').oninput = e => { $('sysPitchV').textContent = (+e.target.value).toFixed(1); };
+function sysBtns(on) { $('sysPlay').disabled = on; $('sysPause').disabled = !on; $('sysStop').disabled = !on; if (!on) { $('reading').hidden = true; $('sysPause').textContent = '⏸ 잠깐'; } }
+// 긴 글은 문장마다 나눠 읽는다 (브라우저가 긴 글을 중간에 끊는 문제를 막는다)
+function speakNext() {
+  if (!speakQ.length) { speaking = false; sysBtns(false); return; }
+  const s = speakQ.shift(), u = new SpeechSynthesisUtterance(s);
+  const v = sysVoices[+$('sysVoice').value]; if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'ko-KR';
+  u.rate = +$('sysRate').value; u.pitch = +$('sysPitch').value;
+  u.onstart = () => { $('reading').hidden = false; $('reading').textContent = '🔊 ' + s; };
+  u.onend = () => { if (speaking) speakNext(); };
+  u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') $('sysStatus').textContent = '읽는 중에 문제가 생겼어요. 다른 목소리로 해 보세요.'; if (speaking) speakNext(); };
+  speechSynthesis.speak(u);
+}
+$('sysPlay').onclick = () => {
+  const parts = chunks(text.value);
+  if (!parts.length) { $('sysStatus').textContent = '읽을 글을 먼저 써 주세요.'; text.focus(); return; }
+  speechSynthesis.cancel(); speakQ = parts; speaking = true; sysBtns(true); speakNext();
+};
+$('sysPause').onclick = () => {
+  if (speechSynthesis.paused) { speechSynthesis.resume(); $('sysPause').textContent = '⏸ 잠깐'; }
+  else { speechSynthesis.pause(); $('sysPause').textContent = '▶ 이어서'; }
+};
+function sysStop() { if (!synthOK) return; speaking = false; speakQ = []; speechSynthesis.cancel(); sysBtns(false); }
+$('sysStop').onclick = sysStop;
+addEventListener('pagehide', sysStop);
+</script>
+</body>
+</html>
