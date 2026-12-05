@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>플립북 애니메이션 · 창의미래교육 미디어</title>
+<link rel="icon" type="image/png" href="img/mark.png">
+<style>
+  :root { --bg: #f4f1ea; --panel: #ffffff; --ink: #1d2433; --mute: #667085; --line: #dcd6ca; --acc: #e8572f; --acc2: #2f6bff; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; }
+  button, select, input { font: inherit; color: inherit; }
+  button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); cursor: pointer; font-weight: 700; }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main { background: var(--acc); color: #fff; border-color: var(--acc); }
+  :focus-visible { outline: 3px solid var(--acc2); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px max(2vw, 14px); }
+  header img { display: block; height: 40px; width: auto; border-radius: 8px; }
+  header h1 { margin: 0; font-size: 24px; flex: 1; }
+  header h1 small { font-size: 14px; font-weight: 400; color: var(--mute); margin-left: 8px; }
+  .home { color: var(--mute); text-decoration: none; font-weight: 700; }
+  .home:hover { color: var(--ink); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; padding: 0 max(2vw, 14px) 16px; align-items: start; }
+  .stage { background: #d9d3c6; border-radius: 14px; padding: 12px; }
+  #view { display: block; width: 100%; height: auto; background: #fff; border-radius: 6px; touch-action: none; cursor: crosshair; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .bar .sp { flex: 1; }
+  .count { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 70px; text-align: center; }
+  .side { display: grid; gap: 12px; }
+  .card { background: var(--panel); border-radius: 14px; padding: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sw { width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
+  .sw[aria-pressed=true] { outline: 3px solid var(--acc2); outline-offset: 2px; background-clip: padding-box; }
+  #color { width: 36px; height: 36px; border: 0; padding: 0; background: none; cursor: pointer; }
+  label.rng { display: grid; grid-template-columns: 52px 1fr 40px; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+  label.rng input { width: 100%; accent-color: var(--acc); }
+  label.rng output { text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .chk { display: flex; gap: 8px; align-items: center; margin-top: 6px; cursor: pointer; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--acc); }
+  .note { font-size: 13px; color: var(--mute); margin: 8px 0 0; }
+  .strip { grid-column: 1 / -1; background: var(--panel); border-radius: 14px; padding: 10px; display: flex; gap: 8px; overflow-x: auto; align-items: center; }
+  .strip .fr { flex: none; position: relative; padding: 0; min-height: 0; border: 3px solid transparent; border-radius: 8px; background: #fff; line-height: 0; box-shadow: 0 0 0 1px var(--line); }
+  .strip .fr.on { border-color: var(--acc); }
+  .strip .fr canvas { width: 128px; height: 72px; border-radius: 5px; }
+  .strip .fr b { position: absolute; left: 4px; top: 4px; font-size: 11px; line-height: 1.4; background: rgba(29,36,51,.75); color: #fff; padding: 0 5px; border-radius: 5px; }
+  .strip .add { flex: none; width: 72px; height: 78px; font-size: 26px; border-style: dashed; }
+  .over { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 9; }
+  .over[hidden] { display: none; }
+  .over div { background: #fff; border-radius: 14px; padding: 20px 24px; min-width: 280px; text-align: center; }
+  progress { width: 100%; height: 14px; accent-color: var(--acc); }
+  .playing #view { cursor: default; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" title="창의미래교육 미디어 홈"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"></a>
+  <h1>플립북 애니메이션<small>한 장씩 그려서 움직이는 그림을 만들어요</small></h1>
+  <a class="home" href="index.html">홈으로</a>
+</header>
+<main id="main">
+  <section class="stage">
+    <canvas id="view" width="800" height="450" aria-label="그림 그리는 종이"></canvas>
+    <div class="bar">
+      <button id="prev" title="앞 장면 (←)">◀</button>
+      <span class="count" id="count">1 / 1</span>
+      <button id="next" title="다음 장면 (→)">▶</button>
+      <button id="play" class="main" title="재생 (Space)">▶ 재생</button>
+      <span class="sp"></span>
+      <button id="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
+      <button id="redo" title="다시 (Ctrl+Y)">↷ 다시</button>
+    </div>
+  </section>
+  <aside class="side">
+    <section class="card">
+      <h2>도구</h2>
+      <div class="row" role="group" aria-label="도구"><button data-tool="pen" aria-pressed="true">✏️ 펜</button><button data-tool="eraser" aria-pressed="false">🧽 지우개</button><button id="clearFrame">이 장 지우기</button></div>
+      <div class="row" id="swatches" style="margin-top:10px" role="group" aria-label="색"></div>
+      <label class="rng">굵기 <input type="range" id="size" min="1" max="60" value="6"><output id="sizeV">6</output></label>
+    </section>
+    <section class="card">
+      <h2>장면</h2>
+      <div class="row"><button id="addBlank">＋ 빈 장</button><button id="addCopy">＋ 복사한 장</button><button id="delFrame">삭제</button></div>
+      <div class="row" style="margin-top:6px"><button id="moveL">← 앞으로</button><button id="moveR">뒤로 →</button></div>
+      <label class="chk"><input type="checkbox" id="onionPrev" checked> 앞 장면 비춰 보기</label>
+      <label class="chk"><input type="checkbox" id="onionNext"> 뒤 장면도 비춰 보기</label>
+      <label class="rng">빠르기 <input type="range" id="fps" min="1" max="24" value="8"><output id="fpsV">8장</output></label>
+      <p class="note">1초에 보여 줄 장 수예요. 많을수록 빠르고 부드러워요.</p>
+    </section>
+    <section class="card">
+      <h2>저장하기</h2>
+      <div class="row"><button id="saveGif" class="main">GIF로 저장</button><button id="saveMp4">영상(MP4)으로 저장</button></div>
+      <label class="rng" style="grid-template-columns:52px 1fr">반복 <select id="loops"><option value="1">1번</option><option value="3" selected>3번</option><option value="5">5번</option><option value="10">10번</option></select></label>
+      <p class="note">GIF는 계속 반복돼요. 영상은 고른 횟수만큼 반복해 담아요. 영상은 영상 편집기에 불러와 자막과 음악을 붙일 수 있어요.</p>
+      <div class="row" style="margin-top:10px"><button id="reset">새로 시작</button></div>
+      <p class="note" id="msg">그린 그림은 이 브라우저에 자동으로 저장돼요.</p>
+    </section>
+  </aside>
+  <section class="strip" id="strip" aria-label="장면 목록"></section>
+</main>
+<div class="over" id="over" hidden><div><strong id="overT">만드는 중…</strong><progress id="overP" max="1" value="0"></progress></div></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const W = 800, H = 450, MAX = 200, KEY = 'flipbook1';
+const view = $('view'), vx = view.getContext('2d');
+const COLS = ['#1d2433', '#ffffff', '#e63946', '#ff8c1a', '#ffd60a', '#2a9d47', '#2f6bff', '#8e44ad', '#8b5a2b', '#f4a3b5'];
+const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+let frames = [mk()], cur = 0, tool = 'pen', color = COLS[0], size = 6, fps = 8;
+let playing = null, stroke = null, undoS = [], redoS = [];
+
+// ---------- 그리기 화면 ----------
+function draw(i = cur, onion = !playing) {
+  vx.globalAlpha = 1; vx.fillStyle = '#fff'; vx.fillRect(0, 0, W, H);
+  if (onion) {
+    if ($('onionNext').checked && frames[i + 1]) { vx.globalAlpha = .18; vx.drawImage(tint(frames[i + 1], '#2f6bff'), 0, 0); }
+    if ($('onionPrev').checked && frames[i - 1]) { vx.globalAlpha = .3; vx.drawImage(tint(frames[i - 1], '#e8572f'), 0, 0); }
+    vx.globalAlpha = 1;
+  }
+  vx.drawImage(frames[i], 0, 0);
+  $('count').textContent = `${i + 1} / ${frames.length}`;
+}
+// 비춰 보는 장면은 색을 입혀 지금 장면과 구별한다
+const tintC = mk(), tx = tintC.getContext('2d');
+function tint(src, col) {
+  tx.globalCompositeOperation = 'copy'; tx.drawImage(src, 0, 0);
+  tx.globalCompositeOperation = 'source-in'; tx.fillStyle = col; tx.fillRect(0, 0, W, H);
+  tx.globalCompositeOperation = 'source-over'; return tintC;
+}
+const pt = e => { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+function line(g, a, b, w) {
+  g.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+  g.strokeStyle = g.fillStyle = color; g.lineWidth = w; g.lineCap = g.lineJoin = 'round';
+  if (a[0] === b[0] && a[1] === b[1]) { g.beginPath(); g.arc(a[0], a[1], w / 2, 0, 7); g.fill(); }
+  else { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+  g.globalCompositeOperation = 'source-over';
+}
+const widthOf = e => (tool === 'eraser' ? size * 2.5 : size) * (e.pointerType === 'pen' && e.pressure ? .4 + e.pressure * 1.2 : 1);
+view.addEventListener('pointerdown', e => {
+  if (playing || e.button > 0) return;
+  view.setPointerCapture(e.pointerId);
+  const g = frames[cur].getContext('2d');
+  pushUndo();
+  stroke = { g, last: pt(e) };
+  line(g, stroke.last, stroke.last, widthOf(e)); draw();
+});
+view.addEventListener('pointermove', e => {
+  if (!stroke) return;
+  for (const ev of (e.getCoalescedEvents?.() || [e])) { const p = pt(ev); line(stroke.g, stroke.last, p, widthOf(ev)); stroke.last = p; }
+  draw();
+});
+const endStroke = () => { if (!stroke) return; stroke = null; thumb(cur); save(); };
+view.addEventListener('pointerup', endStroke); view.addEventListener('pointercancel', endStroke);
+
+// ---------- 되돌리기 (장면 목록 통째로) ----------
+const shot = () => ({ cur, frames: frames.map(f => f.getContext('2d').getImageData(0, 0, W, H)) });
+function pushUndo() { undoS.push(shotOne()); if (undoS.length > 40) undoS.shift(); redoS = []; btns(); }
+// 그리기 한 번은 그 장만 기억해 가볍게 한다
+function shotOne() { return { one: cur, data: frames[cur].getContext('2d').getImageData(0, 0, W, H), n: frames.length }; }
+function pushAll() { undoS.push(shot()); if (undoS.length > 40) undoS.shift(); redoS = []; btns(); }
+function apply(s) {
+  if (s.one !== undefined) { const back = { one: s.one, data: frames[s.one].getContext('2d').getImageData(0, 0, W, H) }; frames[s.one].getContext('2d').putImageData(s.data, 0, 0); cur = s.one; return back; }
+  const back = shot();
+  frames = s.frames.map(d => { const c = mk(); c.getContext('2d').putImageData(d, 0, 0); return c; }); cur = Math.min(s.cur, frames.length - 1);
+  return back;
+}
+function undo() { if (playing || !undoS.length) return; redoS.push(apply(undoS.pop())); after(); }
+function redo() { if (playing || !redoS.length) return; undoS.push(apply(redoS.pop())); after(); }
+function after() { renderStrip(); draw(); btns(); save(); }
+function btns() {
+  $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length;
+  $('delFrame').disabled = frames.length < 2; $('addBlank').disabled = $('addCopy').disabled = frames.length >= MAX;
+  $('moveL').disabled = cur === 0; $('moveR').disabled = cur === frames.length - 1;
+}
+
+// ---------- 장면 목록 ----------
+function renderStrip() {
+  $('strip').innerHTML = frames.map((_, i) => `<button class="fr${i === cur ? ' on' : ''}" data-i="${i}" aria-label="${i + 1}번 장면"><canvas width="128" height="72"></canvas><b>${i + 1}</b></button>`).join('') + '<button class="add" id="stripAdd" title="빈 장 추가">＋</button>';
+  frames.forEach((_, i) => thumb(i));
+  $('strip').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function thumb(i) {
+  const c = $('strip').querySelectorAll('.fr canvas')[i]; if (!c) return;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 72); g.drawImage(frames[i], 0, 0, 128, 72);
+}
+function go(i) {
+  if (playing) stop();
+  cur = Math.max(0, Math.min(frames.length - 1, i));
+  $('strip').querySelectorAll('.fr').forEach((b, k) => b.classList.toggle('on', k === cur));
+  $('strip').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  draw(); btns();
+}
+$('strip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'stripAdd') addFrame(false); else go(+b.dataset.i); });
+function addFrame(copy) {
+  if (frames.length >= MAX) return;
+  if (playing) stop();
+  pushAll();
+  const c = mk(); if (copy) c.getContext('2d').drawImage(frames[cur], 0, 0);
+  frames.splice(cur + 1, 0, c); cur++; after();
+}
+$('addBlank').onclick = () => addFrame(false);
+$('addCopy').onclick = () => addFrame(true);
+$('delFrame').onclick = () => { if (frames.length < 2) return; if (playing) stop(); pushAll(); frames.splice(cur, 1); cur = Math.min(cur, frames.length - 1); after(); };
+const move = d => { const j = cur + d; if (j < 0 || j >= frames.length) return; if (playing) stop(); pushAll(); [frames[cur], frames[j]] = [frames[j], frames[cur]]; cur = j; after(); };
+$('moveL').onclick = () => move(-1); $('moveR').onclick = () => move(1);
+$('clearFrame').onclick = () => { if (playing) stop(); pushUndo(); frames[cur].getContext('2d').clearRect(0, 0, W, H); thumb(cur); draw(); save(); };
+$('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1);
+$('undo').onclick = undo; $('redo').onclick = redo;
+
+// ---------- 도구 ----------
+$('swatches').innerHTML = COLS.map(c => `<button class="sw" data-c="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c === color}"></button>`).join('') + '<input type="color" id="color" value="#1d2433" aria-label="다른 색">';
+const pickColor = c => { color = c; setTool('pen'); document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c)); };
+$('swatches').addEventListener('click', e => { if (e.target.dataset.c) pickColor(e.target.dataset.c); });
+$('color').addEventListener('input', e => pickColor(e.target.value));
+const setTool = t => { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); };
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('size').oninput = e => { size = +e.target.value; $('sizeV').textContent = size; };
+$('fps').oninput = e => { fps = +e.target.value; $('fpsV').textContent = fps + '장'; if (playing) { stop(); play(); } save(); };
+$('onionPrev').onchange = $('onionNext').onchange = () => draw();
+
+// ---------- 재생 ----------
+function play() {
+  if (frames.length < 2) { $('msg').textContent = '장면이 2장 이상 있어야 움직여요.'; return; }
+  let i = cur; draw(i, false);
+  playing = setInterval(() => { i = (i + 1) % frames.length; draw(i, false); }, 1000 / fps);
+  $('play').textContent = '■ 멈춤'; document.body.classList.add('playing');
+}
+function stop() { clearInterval(playing); playing = null; $('play').textContent = '▶ 재생'; document.body.classList.remove('playing'); draw(); }
+$('play').onclick = () => playing ? stop() : play();
+
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox') return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
+  else if (k === 'arrowleft') { e.preventDefault(); go(cur - 1); }
+  else if (k === 'arrowright') { e.preventDefault(); go(cur + 1); }
+  else if (e.code === 'Space') { e.preventDefault(); playing ? stop() : play(); }
+});
+
+// ---------- 자동 저장 ----------
+let saveT = 0;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify({ fps, frames: frames.map(f => f.toDataURL('image/png')) })); $('msg').textContent = '자동 저장됨'; }
+    catch (e) { $('msg').textContent = '장면이 많아 브라우저에 다 저장하지 못했어요. 끝나면 꼭 GIF나 영상으로 저장하세요.'; }
+  }, 600);
+}
+async function load() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (!d || !Array.isArray(d.frames) || !d.frames.length) return;
+  const list = await Promise.all(d.frames.slice(0, MAX).map(src => new Promise(res => {
+    const im = new Image(); im.onload = () => { const c = mk(); c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.onerror = () => res(mk()); im.src = src;
+  })));
+  frames = list; cur = 0; fps = Math.max(1, Math.min(24, +d.fps || 8)); $('fps').value = fps; $('fpsV').textContent = fps + '장';
+  $('msg').textContent = '이전에 그리던 그림을 불러왔어요.';
+}
+let armed = false;
+$('reset').onclick = e => {
+  if (!armed) { armed = true; e.target.textContent = '모두 지울까요? 한 번 더 누르세요'; setTimeout(() => { armed = false; e.target.textContent = '새로 시작'; }, 4000); return; }
+  armed = false; e.target.textContent = '새로 시작'; if (playing) stop();
+  pushAll(); frames = [mk()]; cur = 0; after();
+};
+
+// ---------- 저장 공통 ----------
+function flat(i) { const c = mk(), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(frames[i], 0, 0); return c; }
+const busy = (t, p) => { $('over').hidden = false; $('overT').textContent = t; $('overP').value = p; };
+const tick = () => new Promise(r => setTimeout(r, 0));
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+
+// ---------- GIF ----------
+// 쓰인 색을 모아 256색 이하 팔레트를 만든다
+function palette(datas) {
+  const cnt = new Map();
+  for (const d of datas) for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i + 2] >> 3, c = cnt.get(k); if (c) { c[0]++; c[1] += d[i]; c[2] += d[i + 1]; c[3] += d[i + 2]; } else cnt.set(k, [1, d[i], d[i + 1], d[i + 2]]); }
+  const top = [...cnt.entries()].sort((a, b) => b[1][0] - a[1][0]).slice(0, 256);
+  const pal = top.map(([, c]) => [Math.round(c[1] / c[0]), Math.round(c[2] / c[0]), Math.round(c[3] / c[0])]);
+  const map = new Int16Array(32768).fill(-1);
+  const near = k => {
+    if (map[k] >= 0) return map[k];
+    const r = (k >> 10 & 31) * 8 + 4, g = (k >> 5 & 31) * 8 + 4, b = (k & 31) * 8 + 4; let best = 0, bd = Infinity;
+    pal.forEach((p, j) => { const dd = (p[0] - r) ** 2 + (p[1] - g) ** 2 + (p[2] - b) ** 2; if (dd < bd) { bd = dd; best = j; } });
+    return map[k] = best;
+  };
+  top.forEach(([k], j) => { map[k] = j; });
+  while (pal.length < 256) pal.push([0, 0, 0]);
+  return { pal, near };
+}
+function lzw(px, out) {
+  const CLEAR = 256, EOI = 257; let size = 9, next = 258, cur = 0, bits = 0; const dict = new Map(), buf = [];
+  const emit = code => {
+    cur |= code << bits; bits += size;
+    while (bits >= 8) { buf.push(cur & 255); cur >>>= 8; bits -= 8; }
+    if (code === CLEAR) { size = 9; next = 258; dict.clear(); }
+    else if (next >= 1 << size && size < 12) size++;
+  };
+  emit(CLEAR);
+  let pre = px[0];
+  for (let i = 1; i < px.length; i++) {
+    const k = px[i], key = pre << 8 | k, hit = dict.get(key);
+    if (hit !== undefined) { pre = hit; continue; }
+    emit(pre);
+    if (next < 4096) dict.set(key, next++); else emit(CLEAR);
+    pre = k;
+  }
+  emit(pre); emit(EOI);
+  if (bits > 0) buf.push(cur & 255);
+  out.push(8);
+  for (let i = 0; i < buf.length; i += 255) { const n = Math.min(255, buf.length - i); out.push(n); for (let j = 0; j < n; j++) out.push(buf[i + j]); }
+  out.push(0);
+}
+async function makeGif() {
+  const datas = []; for (let i = 0; i < frames.length; i++) datas.push(flat(i).getContext('2d').getImageData(0, 0, W, H).data);
+  const { pal, near } = palette(datas), out = [], s = t => { for (const c of t) out.push(c.charCodeAt(0)); }, w16 = n => out.push(n & 255, n >> 8 & 255);
+  s('GIF89a'); w16(W); w16(H); out.push(0xF7, 0, 0); pal.forEach(p => out.push(...p));
+  out.push(0x21, 0xFF, 11); s('NETSCAPE2.0'); out.push(3, 1, 0, 0, 0);       // 계속 반복
+  const delay = Math.max(2, Math.round(100 / fps));
+  for (let f = 0; f < datas.length; f++) {
+    busy('GIF 만드는 중…', f / datas.length); await tick();
+    const d = datas[f], px = new Uint8Array(W * H);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) px[j] = near((d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i + 2] >> 3);
+    out.push(0x21, 0xF9, 4, 0x04); w16(delay); out.push(0, 0);
+    out.push(0x2C); w16(0); w16(0); w16(W); w16(H); out.push(0);
+    lzw(px, out);
+  }
+  out.push(0x3B);
+  return new Blob([new Uint8Array(out)], { type: 'image/gif' });
+}
+$('saveGif').onclick = async () => {
+  if (playing) stop();
+  try { download(await makeGif(), `플립북_${stamp()}.gif`); $('msg').textContent = 'GIF를 저장했어요.'; }
+  catch (e) { $('msg').textContent = 'GIF를 만들지 못했어요. 다시 시도해 주세요.'; }
+  $('over').hidden = true;
+};
+
+// ---------- MP4 ----------
+function mp4(video, desc, rate) {
+  const cat = l => { const n = l.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); let p = 0; for (const x of l) { o.set(x, p); p += x.length; } return o; };
+  const u32 = (...v) => { const d = new DataView(new ArrayBuffer(v.length * 4)); v.forEach((x, i) => d.setUint32(i * 4, x >>> 0)); return new Uint8Array(d.buffer); };
+  const u16 = (...v) => new Uint8Array(v.flatMap(x => [x >> 8 & 255, x & 255])), str = t => Uint8Array.from(t, c => c.charCodeAt(0)), zero = n => new Uint8Array(n);
+  const box = (t, ...p) => { const b = cat(p); return cat([u32(b.length + 8), str(t), b]); }, full = (t, f, ...p) => box(t, u32(f), ...p);
+  const matrix = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000), n = video.length, ms = Math.round(n / rate * 1000);
+  const size = video.reduce((a, s) => a + s.data.length, 0), keys = video.flatMap((s, i) => s.key ? [i + 1] : []);
+  const moov = off => box('moov', full('mvhd', 0, u32(0, 0, 1000, ms, 0x10000), u16(0x100, 0), zero(8), matrix, zero(24), u32(2)),
+    box('trak', full('tkhd', 3, u32(0, 0, 1, 0, ms, 0, 0), u16(0, 0, 0, 0), matrix, u32(W * 65536, H * 65536)),
+      box('mdia', full('mdhd', 0, u32(0, 0, rate, n), u16(0x55c4, 0)), full('hdlr', 0, u32(0), str('vide'), zero(12), str('Video\0')),
+        box('minf', full('vmhd', 1, zero(8)), box('dinf', full('dref', 0, u32(1), full('url ', 1))),
+          box('stbl', full('stsd', 0, u32(1), box('avc1', zero(6), u16(1), zero(16), u16(W, H), u32(0x480000, 0x480000, 0), u16(1), zero(32), u16(0x18, 0xffff), box('avcC', desc))),
+            full('stts', 0, u32(1, n, 1)), full('stss', 0, u32(keys.length, ...keys)), full('stsc', 0, u32(1, 1, n, 1)),
+            full('stsz', 0, u32(0, n), cat(video.map(s => u32(s.data.length)))), full('stco', 0, u32(1, off)))))));
+  const ftyp = box('ftyp', str('isom'), u32(0x200), str('isomiso2avc1mp41')), len = moov(0).length;
+  return new Blob([ftyp, moov(ftyp.length + len + 8), u32(size + 8), str('mdat'), ...video.map(s => s.data)], { type: 'video/mp4' });
+}
+async function makeMp4(loops) {
+  if (!window.VideoEncoder) return null;
+  let config = null;
+  for (const codec of ['avc1.42001f', 'avc1.4d001f', 'avc1.640028']) {
+    const c = { codec, width: W, height: H, bitrate: 3e6, framerate: fps, avc: { format: 'avc' } };
+    try { if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; } } catch (e) {}
+  }
+  if (!config) return null;
+  const video = []; let desc = null, err = null;
+  const enc = new VideoEncoder({ error: e => { err = e; }, output: (k, meta) => {
+    if (meta?.decoderConfig?.description) { const d = meta.decoderConfig.description; desc = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); }
+    const data = new Uint8Array(k.byteLength); k.copyTo(data); video.push({ data, key: k.type === 'key' });
+  } });
+  enc.configure(config);
+  const flats = frames.map((_, i) => flat(i)), total = flats.length * loops;
+  for (let i = 0; i < total; i++) {
+    const vf = new VideoFrame(flats[i % flats.length], { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+    enc.encode(vf, { keyFrame: i % Math.max(fps * 2, 1) === 0 }); vf.close();
+    if (i % 10 === 0) { busy('영상 만드는 중…', i / total); await tick(); }
+    if (err) break;
+  }
+  await enc.flush(); enc.close();
+  if (err || !desc || video.length !== total) return null;
+  return mp4(video, desc, fps);
+}
+// WebCodecs가 없으면 화면을 녹화한다 (WebM)
+async function recordWebm(loops) {
+  if (!window.MediaRecorder) return null;
+  const c = mk(), g = c.getContext('2d'), rec = new MediaRecorder(c.captureStream(fps), { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' }), parts = [];
+  rec.ondataavailable = e => e.data.size && parts.push(e.data);
+  const done = new Promise(r => rec.onstop = r); rec.start();
+  const total = frames.length * loops;
+  for (let i = 0; i < total; i++) { g.drawImage(flat(i % frames.length), 0, 0); busy('영상 녹화하는 중…', i / total); await new Promise(r => setTimeout(r, 1000 / fps)); }
+  rec.stop(); await done; return new Blob(parts, { type: 'video/webm' });
+}
+$('saveMp4').onclick = async () => {
+  if (playing) stop();
+  const loops = +$('loops').value;
+  try {
+    busy('영상 만드는 중…', 0); await tick();
+    let b = await makeMp4(loops), ext = 'mp4';
+    if (!b) { b = await recordWebm(loops); ext = 'webm'; }
+    if (!b) throw new Error('지원 안 됨');
+    download(b, `플립북_${stamp()}.${ext}`); $('msg').textContent = ext === 'mp4' ? '영상을 저장했어요.' : '이 브라우저에서는 WebM 영상으로 저장했어요.';
+  } catch (e) { $('msg').textContent = '영상을 만들지 못했어요. GIF로 저장해 보세요.'; }
+  $('over').hidden = true;
+};
+
+load().then(() => { renderStrip(); draw(); btns(); });
+}
+</script>
+</body>
+</html>
