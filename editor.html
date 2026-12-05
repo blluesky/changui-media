@@ -583,6 +583,7 @@ function render() {
     drawStickers();
     return;
   }
+  if (state.time > clipsDur() + 1e-3) { drawStickers(); return; }     // 영상이 끝난 뒤 소리만 남은 부분: 기본 배경(+이모지)
   let i, local;
   if (state.playing && state.curIdx >= 0) { i = state.curIdx; local = state.time - starts()[i]; }
   else { const a = clipAt(state.time); i = a.i; local = a.local; }
@@ -804,7 +805,7 @@ function renderTimeline() {
       <div class="h l" data-h="l"></div><div class="h r" data-h="r"></div></div>`;
   }).join('');
   const ce = clipsDur(), tail = total - ce;
-  if (tail > 0.02) $('#track').insertAdjacentHTML('beforeend', `<div class="tail" style="left:${ce * pps}px;width:${tail * pps}px" title="음악·목소리가 끝날 때까지 마지막 장면을 멈춰 보여 줘요">⏸ 소리가 끝날 때까지 마지막 장면 유지 · ${tail.toFixed(1)}s</div>`);
+  if (tail > 0.02) $('#track').insertAdjacentHTML('beforeend', `<div class="tail" style="left:${ce * pps}px;width:${tail * pps}px" title="영상이 끝난 뒤에도 음악·목소리가 끝날 때까지 기본 배경을 보여 줘요">🎵 소리만 남은 부분 (기본 배경) · ${tail.toFixed(1)}s</div>`);
   renderMusic();
   $('#tlHint').style.display = state.clips.length ? 'none' : '';
 }
@@ -1450,12 +1451,14 @@ async function exportFast() {
     const st = starts();
     for (let i = 0; i < frames; i++) {
       const t = Math.min(i / FPS, total - 0.0005), a = clipAt(t), c = state.clips[a.i], m = mediaOf(c);
-      if (c !== clip) {
+      if (t > clipsDur() + 1e-3) {           // 영상이 끝난 뒤: 배경만 그린다
+        if (reader) { reader.close(); reader = null; } clip = null;
+      } else if (c !== clip) {
         if (reader) { reader.close(); reader = null; }
         clip = c;
         if (m.type !== 'image') { reader = new FrameReader(m, info.get(m.id).video); reader.seek(c.in); }
       }
-      if (reader) await reader.show(Math.min(c.in + (t - st[a.i]) * c.speed, c.out - 0.5 / FPS));
+      if (reader && clip) await reader.show(Math.min(c.in + (t - st[a.i]) * c.speed, c.out - 0.5 / FPS));
       check();
       state.time = t; render();
       const vf = new VideoFrame(canvas, { timestamp: Math.round(i / FPS * 1e6), duration: Math.round(1e6 / FPS) });
