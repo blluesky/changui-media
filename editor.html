@@ -83,9 +83,13 @@
   .clip.dragging { opacity: .8; z-index: 5; cursor: grabbing; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
   .clip .lbl { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 8px; background: linear-gradient(transparent, rgba(0,0,0,.85)); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .clip .badge { position: absolute; top: 3px; left: 6px; font-size: 10px; background: rgba(0,0,0,.6); padding: 0 5px; border-radius: 3px; pointer-events: none; }
-  .clip .h { position: absolute; top: 0; bottom: 0; width: 9px; background: rgba(255,255,255,.12); cursor: ew-resize; }
+  .clip .h { position: absolute; top: 0; bottom: 0; width: 12px; background: rgba(255,255,255,.18); cursor: ew-resize; z-index: 2; }
+  .clip .h::after { content: ""; position: absolute; left: 4px; top: 50%; width: 4px; height: 22px; margin-top: -11px; border-left: 1.5px solid rgba(255,255,255,.8); border-right: 1.5px solid rgba(255,255,255,.8); }
+  .clip.trimming { outline: 2px solid var(--accent2); z-index: 3; }
   .clip .h:hover { background: var(--accent2); }
   .clip .h.l { left: 0; } .clip .h.r { right: 0; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: #000c; color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: .2s; z-index: 99; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
   #playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); pointer-events: none; z-index: 10; }
   #playhead::before { content: ""; position: absolute; top: 0; left: -6px; border: 7px solid transparent; border-top-color: var(--accent2); }
   #tlHint { position: absolute; top: 78px; left: 12px; color: var(--muted); font-size: 12px; pointer-events: none; }
@@ -148,7 +152,7 @@
   .music.sel { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); }
   .music .mname { position: absolute; left: 14px; right: 14px; top: 3px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .music .over { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(45deg, rgba(0,0,0,.55) 0 6px, rgba(0,0,0,.3) 6px 12px); pointer-events: none; }
-  .music .h { position: absolute; top: 0; bottom: 0; width: 10px; background: rgba(255,255,255,.25); cursor: ew-resize; }
+  .music .h { position: absolute; top: 0; bottom: 0; width: 12px; z-index: 2; background: rgba(255,255,255,.25); cursor: ew-resize; }
   .music .h:hover { background: var(--accent2); }
   #textBars { position: absolute; left: 0; right: 0; top: 142px; }
   .music.ebar.tbar { background: #3b3f7a; }
@@ -799,7 +803,9 @@ function updatePlayBtn() { $('#playBtn').textContent = state.playing ? '⏸' : '
 function updateButtons() {
   $('#undoBtn').disabled = !undoStack.length; $('#redoBtn').disabled = !redoStack.length;
   const has = !!selClip();
-  $('#delBtn').disabled = !has && !selMusic() && !selSticker(); $('#dupBtn').disabled = !has; $('#splitBtn').disabled = $('#addTextBtn').disabled = !state.clips.length;
+  $('#delBtn').disabled = !has && !selMusic() && !selSticker(); $('#dupBtn').disabled = !has; $('#splitBtn').disabled = !state.clips.length && !selMusic(); $('#addTextBtn').disabled = !state.clips.length;
+  $('#splitBtn').title = selMusic() ? '고른 음악을 재생 위치에서 자르기 (S)' : '재생 위치에서 자르기 (S)';
+  $('#dupBtn').disabled = !has && !selSticker();
   $('#exportBtn').disabled = !state.clips.length;
 }
 const selClip = () => state.clips.find(c => c.id === state.selected);
@@ -832,6 +838,16 @@ $('#tlInner').addEventListener('mousedown', e => {
       if (h === 'l') c.in = clamp(oIn + dt, 0, c.out - 0.1);
       else c.out = clamp(oOut + dt, c.in + 0.1, m.duration);
       renderTimeline();
+      const idx = state.clips.indexOf(c), els = [...document.querySelectorAll('#track .clip')];
+      if (h === 'l') {          // 앞을 자르는 중: 이 클립과 뒤 클립을 잘린 만큼 밀어 두어 왼쪽 끝이 따라오게 한다
+        const shift = (c.in - oIn) / c.speed * state.pps;
+        els.slice(idx).forEach(el => { el.style.transform = `translateX(${shift}px)`; });
+        els[idx]?.classList.add('trimming');
+        const lb = els[idx]?.querySelector('.lbl'); if (lb) lb.textContent = c.in > oIn ? `✂ 앞 ${(c.in - oIn).toFixed(1)}초 잘림 · ${clipDur(c).toFixed(1)}s` : `앞으로 ${(oIn - c.in).toFixed(1)}초 늘림 · ${clipDur(c).toFixed(1)}s`;
+      } else {
+        els[idx]?.classList.add('trimming');
+        const lb = els[idx]?.querySelector('.lbl'); if (lb) lb.textContent = c.out < oOut ? `✂ 뒤 ${(oOut - c.out).toFixed(1)}초 잘림 · ${clipDur(c).toFixed(1)}s` : `뒤로 ${(c.out - oOut).toFixed(1)}초 늘림 · ${clipDur(c).toFixed(1)}s`;
+      }
       // 잘린 지점 미리보기
       const st = starts()[state.clips.indexOf(c)];
       seekTo(h === 'l' ? st : st + clipDur(c) - 0.01);
@@ -869,7 +885,20 @@ $('#tlInner').addEventListener('mousedown', e => {
 
 // ---------- 편집 명령 ----------
 function addTextTo(c) { const i = state.clips.indexOf(c); if (clipAt(state.time).i !== i) seekTo(starts()[i] + 0.001); addText(); }
+function splitMusic(b) {
+  const t = state.time, L = bgmLen(b), p = t - b.start;
+  if (p < 0.1 || p > L - 0.1) { alert('재생 위치(빨간 선)를 음악 막대 안에 두고 자르세요.'); return; }
+  commit(); pause();
+  const b2 = { ...b, id: uid++, start: t, len: L - p, offset: b.loop ? (b.offset + p) % b.dur : b.offset + p, fadeIn: 0 };
+  b.len = p; b.fadeOut = 0;
+  const a = bgmEls.get(b.id), gain = audioCtx.createGain(); gain.gain.value = 0;
+  gain.connect(audioCtx.destination); gain.connect(recDest);
+  bgmEls.set(b2.id, { buffer: a.buffer, gain, src: null, t0: 0, pos0: 0, loop: b2.loop });
+  state.bgm.splice(state.bgm.indexOf(b) + 1, 0, b2); state.selBgm = b2.id;
+  renderBgm(); updateButtons(); seekTo(t);
+}
 function splitAtPlayhead() {
+  if (selMusic()) return splitMusic(selMusic());
   if (!state.clips.length) return;
   const a = clipAt(state.time), c = state.clips[a.i], d = clipDur(c);
   if (a.local < 0.05 || a.local > d - 0.05) return;
@@ -1536,7 +1565,7 @@ $('#splitBtn').onclick = splitAtPlayhead;
 $('#addTextBtn').onclick = addText;
 $('#addMusicBtn').onclick = () => { showTab('bgm'); $('#media').scrollTop = 0; };
 $('#delBtn').onclick = () => selMusic() ? deleteMusic() : selBarText() ? deleteText(selBarText()) : selBarItems().length ? deleteBar() : selSticker() ? deleteSticker() : deleteSelected();
-$('#dupBtn').onclick = duplicateSelected;
+$('#dupBtn').onclick = () => selSticker() ? duplicateSticker() : duplicateSelected();
 $('#undoBtn').onclick = undo;
 $('#redoBtn').onclick = redo;
 $('#exportBtn').onclick = exportVideo;
@@ -1556,6 +1585,9 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'c' && !window.getSelection()?.toString()) { if (copySticker()) e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'v') { if (pasteSticker()) e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'd' && selSticker()) { e.preventDefault(); duplicateSticker(); return; }
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (k === 's') splitAtPlayhead();
   else if (k === 'delete' || k === 'backspace') selMusic() ? deleteMusic() : selBarText() ? deleteText(selBarText()) : selBarItems().length ? deleteBar() : shownText() ? deleteText(shownText()) : selSticker() ? deleteSticker() : deleteSelected();
@@ -1677,7 +1709,7 @@ function deleteMusic() { commit(); state.bgm = state.bgm.filter(b => b.id !== st
 const selMusic = () => state.bgm.find(b => b.id === state.selBgm);
 // 다른 곳을 누르면 음악 선택을 푼다
 document.addEventListener('mousedown', e => {
-  if (state.selBgm === null || e.target.closest?.('.music, #delBtn')) return;
+  if (state.selBgm === null || e.target.closest?.('.music, #delBtn, #splitBtn')) return;
   state.selBgm = null; renderMusic(); updateButtons();
 }, true);
 $('#music').addEventListener('mousedown', e => {
@@ -1689,17 +1721,18 @@ $('#music').addEventListener('mousedown', e => {
   showTab('bgm'); renderMusic(); updateButtons();
   const x0 = e.clientX, s0 = $('#tlScroll').scrollLeft, o = { ...b }, len0 = bgmLen(b), end0 = o.start + len0;
   const near = t => { const z = [0, totalDur(), state.time].find(v => Math.abs(v - t) * state.pps < 7); return z === undefined ? t : z; };   // 시작·끝·재생 위치에 붙는다
-  let moved = false;
+  let moved = false, trimNote = '';
   const move = ev => {
     const dt = (ev.clientX - x0 + $('#tlScroll').scrollLeft - s0) / state.pps;
     if (!moved && Math.abs(ev.clientX - x0) < 3) return;
     moved = true;
-    if (kind === 'r') b.len = clamp(near(end0 + dt) - o.start, 0.3, o.loop ? 36000 : o.dur - o.offset);
+    if (kind === 'r') { b.len = clamp(near(end0 + dt) - o.start, 0.3, o.loop ? 36000 : o.dur - o.offset); trimNote = b.len < len0 ? `✂ 뒤 ${(len0 - b.len).toFixed(1)}초 잘림` : `뒤로 ${(b.len - len0).toFixed(1)}초 늘림`; }
     else if (kind === 'l') {
       let st = clamp(near(o.start + dt), 0, end0 - 0.3);
       if (!o.loop) st = Math.max(st, o.start - o.offset);       // 반복이 아니면 곡의 처음보다 앞으로는 못 늘린다
       b.start = st; b.len = end0 - st;
       b.offset = (((o.offset + st - o.start) % o.dur) + o.dur) % o.dur;
+      trimNote = st > o.start ? `✂ 앞 ${(st - o.start).toFixed(1)}초 잘림` : `앞으로 ${(o.start - st).toFixed(1)}초 늘림`;
     } else {
       let st = Math.max(0, o.start + dt);
       const a = near(st), z = near(st + len0);
@@ -1707,6 +1740,7 @@ $('#music').addEventListener('mousedown', e => {
       b.start = st; b.len = len0;
     }
     renderTimeline();
+    if (trimNote) { const nm = document.querySelector(`.music[data-mid="${b.id}"] .mname`); if (nm) nm.textContent = `${trimNote} · ${bgmLen(b).toFixed(1)}s`; }
   };
   const up = () => {
     window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
@@ -1868,11 +1902,39 @@ function addSticker(emoji) {
   const s = makeSticker(emoji, x, y, 110, 'float');
   state.stickers.push(s); state.selSticker = s.id; renderStickers();
 }
+let scatterN = +(localStorage.getItem('scatterN') || 12);
 function scatterStickers() {
   commit();
-  const group = uid++;   // 흩뿌린 것은 막대 하나로 묶는다
-  for (let i = 0; i < 12; i++) state.stickers.push({ ...makeSticker(lastEmoji, (i + Math.random()) / 12, Math.random(), 60 + Math.round(Math.random() * 70), 'fall'), group });
+  const group = uid++, n = scatterN;   // 흩뿌린 것은 막대 하나로 묶는다
+  const big = n > 20 ? 0.75 : 1;        // 많이 뿌리면 조금 작게
+  for (let i = 0; i < n; i++) state.stickers.push({ ...makeSticker(lastEmoji, (i + Math.random()) / n, Math.random(), Math.round((60 + Math.random() * 70) * big), 'fall'), group });
   state.selSticker = null; renderStickers();
+}
+let stickerClip = null, pasteN = 0;
+function copySticker() {
+  const s = selSticker(); if (!s) return false;
+  const items = s.group !== null ? barItems(barKey(s)) : [s];
+  stickerClip = items.map(x => ({ ...x })); pasteN = 0;
+  toast(items.length > 1 ? `이모지 ${items.length}개를 복사했어요. Ctrl+V로 붙여넣어요.` : '이모지를 복사했어요. Ctrl+V로 붙여넣어요.');
+  return true;
+}
+function pasteSticker() {
+  if (!stickerClip) return false;
+  commit(); pasteN++;
+  const group = stickerClip.length > 1 ? uid++ : null, d = .04 * pasteN, out = [];
+  for (const x of stickerClip) {
+    const n = { ...x, id: uid++, group };
+    if (!group) { n.x = clamp(x.x + d, 0, 1); n.y = clamp(x.y + d, 0, 1); }
+    state.stickers.push(n); out.push(n);
+  }
+  state.selText = null; state.selSticker = out[0].id; showTab('emoji'); renderStickers(); renderTimeline();
+  return true;
+}
+function duplicateSticker() { if (copySticker()) pasteSticker(); }
+function toast(t) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1800);
 }
 function deleteSticker() {
   commit(); state.stickers = state.stickers.filter(s => s.id !== state.selSticker); state.selSticker = null; renderStickers();
@@ -2004,7 +2066,8 @@ function renderStickers() {
     </div>
     <div style="color:var(--muted);font-size:11px">이모지를 누르면 화면 맨 앞에 들어가요. 미리보기에서 끌면 이동, 모서리를 끌거나 휠을 굴리면 크기, 동그란 점을 끌면 회전해요. (Shift: 15도씩) 나오는 시간은 아래 타임라인의 이모지 막대를 끌어서 바꿔요.</div>
     <div class="emojis">${stickerEmojis.map(e => `<button data-st="${e}">${e}</button>`).join('')}</div>
-    <div class="btns"><button data-sact="scatter">${lastEmoji} 12개 흩뿌리기</button><button class="danger" data-sact="clear"${state.stickers.length ? '' : ' disabled'}>모두 지우기</button></div>
+    <div class="row"><label>흩뿌릴 개수</label><input type="range" id="scatterN" min="3" max="40" step="1" value="${scatterN}"><span class="val" id="scatterNV">${scatterN}개</span></div>
+    <div class="btns"><button data-sact="scatter">${lastEmoji} <span id="scatterBtnN">${scatterN}</span>개 흩뿌리기</button><button class="danger" data-sact="clear"${state.stickers.length ? '' : ' disabled'}>모두 지우기</button></div>
     ${s ? `<div class="card"><div class="name">선택한 이모지 ${s.emoji}</div>
       ${rangeRow('data-s="size"', '크기', 20, 1000, 1, s.size, '')}
       ${rangeRow('data-s="angle"', '회전', 0, 359, 1, s.angle, '°')}
@@ -2013,7 +2076,9 @@ function renderStickers() {
       <div class="row"><label>나오는 때</label><input type="number" data-s="start" min="0" step="0.5" value="${s.start.toFixed(1)}"><span class="val">초</span></div>
       <div class="row"><label>길이</label><input type="number" data-s="len" min="0.3" step="0.5" value="${stickerLen(s).toFixed(1)}"><span class="val">초</span></div>
       ${s.group !== null && barItems(barKey(s)).length > 1 ? '<div style="color:var(--muted);font-size:11px">흩뿌린 이모지는 시간이 함께 바뀌어요.</div>' : ''}
-      <div class="btns"><button data-sact="full">처음부터 끝까지</button><button class="danger" data-sact="del">이 이모지 삭제</button></div></div>` : ''}
+      <div class="btns"><button data-sact="dup" title="설정 그대로 하나 더 (Ctrl+C → Ctrl+V)">⧉ 복사해서 붙이기</button><button data-sact="full">처음부터 끝까지</button></div>
+      <div class="btns"><button class="danger" data-sact="del">이 이모지 삭제</button></div>
+      <div style="color:var(--muted);font-size:11px">Ctrl+C 로 복사하고 Ctrl+V 로 붙여넣으면 크기·회전·진하기·움직임·시간이 그대로 들어가요.</div></div>` : ''}
     <div class="chips" style="margin-top:8px">${state.stickers.map(x => `<button class="chip${x === s ? ' sel' : ''}" data-chip="${x.id}">${x.emoji}</button>`).join('')}</div>`;
   renderMusic(); updateButtons();
 }
@@ -2023,11 +2088,13 @@ $('#stickerPane').addEventListener('click', e => {
   else if (b.dataset.chip) { state.selText = null; state.selSticker = +b.dataset.chip; const s = selSticker(); if (!stickerOn(s)) seekTo(s.start); renderStickers(); }
   else if (b.dataset.sact === 'scatter') scatterStickers();
   else if (b.dataset.sact === 'del') deleteSticker();
+  else if (b.dataset.sact === 'dup') duplicateSticker();
   else if (b.dataset.sact === 'full') { commit(); for (const s of barItems(barKey(selSticker()))) { s.start = 0; s.len = null; } renderTimeline(); renderStickers(); }
   else if (b.dataset.sact === 'clear') { commit(); state.stickers = []; state.selSticker = null; renderStickers(); }
 });
 $('#stickerPane').addEventListener('input', e => {
   const el = e.target;
+  if (el.id === 'scatterN') { scatterN = +el.value; localStorage.setItem('scatterN', scatterN); $('#scatterNV').textContent = scatterN + '개'; $('#scatterBtnN').textContent = scatterN; return; }
   const target = el.dataset.g ? state.bg : el.dataset.s ? selSticker() : null; if (!target) return;
   beginLeftEdit();
   const k = el.dataset.s;
