@@ -59,7 +59,6 @@
   .over[hidden] { display: none; }
   .over div { background: #fff; border-radius: 14px; padding: 20px 24px; min-width: 280px; text-align: center; }
   progress { width: 100%; height: 14px; accent-color: var(--acc); }
-  .playing #view { cursor: default; }
   /* 큰 화면: 그림판·장면 줄은 왼쪽, 도구는 오른쪽. 그림판이 화면 높이를 넘지 않게 */
   main { grid-template-areas: "stage side" "strip side"; grid-template-rows: auto 1fr; }
   .strip { align-self: start; }
@@ -332,26 +331,87 @@ $('undo').onclick = undo; $('redo').onclick = redo;
 
 // ---------- 도구 ----------
 $('swatches').innerHTML = COLS.map(c => `<button class="sw" data-c="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c === color}"></button>`).join('') + '<input type="color" id="color" value="#1d2433" aria-label="다른 색">';
-const pickColor = c => { color = c; if (['eraser', 'stamp'].includes(tool)) setTool('pen'); document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c)); };
+const pickColor = c => { color = c; cursor(); if (['eraser', 'stamp'].includes(tool)) setTool('pen'); document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c)); };
 $('swatches').addEventListener('click', e => { if (e.target.dataset.c) pickColor(e.target.dataset.c); });
 $('color').addEventListener('input', e => pickColor(e.target.value));
-const setTool = t => { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); $('stamps').hidden = t !== 'stamp'; view.style.cursor = t === 'fill' ? 'cell' : ''; };
+const setTool = t => { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); $('stamps').hidden = t !== 'stamp'; cursor(); };
 $('stamps').innerHTML = STAMPS.map(s => `<button data-s="${s}" aria-pressed="${s === stampCh}">${s}</button>`).join('');
-$('stamps').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; stampCh = b.dataset.s; $('stamps').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('stamps').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; stampCh = b.dataset.s; cursor(); $('stamps').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 $('mirror').onchange = () => draw();
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
-$('size').oninput = e => { size = +e.target.value; $('sizeV').textContent = size; };
+$('size').oninput = e => { size = +e.target.value; $('sizeV').textContent = size; cursor(); };
 $('fps').oninput = e => { fps = +e.target.value; $('fpsV').textContent = fps + '장'; if (playing) { stop(); play(); } save(); };
 $('onionPrev').onchange = $('onionNext').onchange = () => draw();
+
+// ---------- 커서: 도구마다 모양을 바꾸고, 붓 크기는 실제 굵기대로 보여 준다 ----------
+const curC = document.createElement('canvas'), cg = curC.getContext('2d');
+let curKey = '';
+function cursor() {
+  if (playing) { view.style.cursor = 'default'; curKey = ''; return; }
+  const k = view.getBoundingClientRect().width / W || 1;
+  const key = [tool, color, size, stampCh, Math.round(k * 100)].join('|'); if (key === curKey) return; curKey = key;
+  const ring = (r, fill, dash) => {          // 흰 테두리 + 진한 테두리라 어떤 바탕에서도 보인다
+    cg.setLineDash(dash || []);
+    cg.beginPath(); cg.arc(S / 2, S / 2, r, 0, 7);
+    if (fill) { cg.fillStyle = fill; cg.fill(); }
+    cg.lineWidth = 3; cg.strokeStyle = 'rgba(255,255,255,.95)'; cg.stroke();
+    cg.lineWidth = 1.2; cg.strokeStyle = '#1d2433'; cg.stroke(); cg.setLineDash([]);
+  };
+  const cross = (n = 8) => { cg.lineCap = 'round'; for (const [w, s] of [[3.5, '#fff'], [1.5, '#1d2433']]) { cg.lineWidth = w; cg.strokeStyle = s; cg.beginPath(); cg.moveTo(S / 2 - n, S / 2); cg.lineTo(S / 2 + n, S / 2); cg.moveTo(S / 2, S / 2 - n); cg.lineTo(S / 2, S / 2 + n); cg.stroke(); } };
+  let S = 32, hx, hy;
+  const brush = d => { S = Math.min(128, Math.max(24, Math.ceil(d) + 8)); };
+  if (tool === 'pen' || tool === 'rainbow') brush(size * k);
+  else if (tool === 'eraser') brush(size * 2.5 * k);
+  else if (tool === 'spray') brush((6 + size * 2.2) * 2 * k);
+  else if (tool === 'stamp') brush((24 + size * 2) * k);
+  else S = 40;
+  curC.width = curC.height = S; cg.clearRect(0, 0, S, S); hx = hy = S / 2;
+  const r = d => Math.max(2, Math.min(S / 2 - 3, d / 2));
+  if (tool === 'pen') { ring(r(size * k), color); if (size * k < 8) cross(6); }
+  else if (tool === 'rainbow') {
+    const g = cg.createConicGradient ? cg.createConicGradient(0, S / 2, S / 2) : null;
+    if (g) ['#ff4d4d', '#ffb31a', '#ffe14d', '#3ddc6b', '#3da5ff', '#a35cff', '#ff4d4d'].forEach((col, i) => g.addColorStop(i / 6, col));
+    ring(r(size * k), g || color); if (size * k < 8) cross(6);
+  }
+  else if (tool === 'eraser') { ring(r(size * 2.5 * k), 'rgba(255,255,255,.6)', [3, 2]); }
+  else if (tool === 'spray') {
+    ring(r((6 + size * 2.2) * 2 * k), null, [2, 3]);
+    cg.fillStyle = color; for (let i = 0; i < 14; i++) { const t = i * 2.4, d = r((6 + size * 2.2) * 2 * k) * .75 * Math.sqrt((i + 1) / 14); cg.fillRect(S / 2 + Math.cos(t) * d - 1, S / 2 + Math.sin(t) * d - 1, 2, 2); }
+  }
+  else if (tool === 'stamp') {
+    const s = Math.min(S - 8, (24 + size * 2) * k);
+    cg.globalAlpha = .7; cg.font = `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; cg.textAlign = 'center'; cg.textBaseline = 'middle';
+    cg.fillText(stampCh, S / 2, S / 2); cg.globalAlpha = 1; cross(4);
+  }
+  else if (tool === 'fill') {             // 페인트 통: 기울어진 통 + 고른 색 물방울, 물방울 끝이 칠하는 곳
+    cg.save(); cg.translate(20, 17); cg.rotate(-.6); cg.lineJoin = 'round';
+    for (const [w, s] of [[4, '#fff'], [1.6, '#1d2433']]) { cg.lineWidth = w; cg.strokeStyle = s; cg.beginPath(); cg.rect(-8, -7, 16, 15); cg.stroke(); cg.beginPath(); cg.arc(0, -7, 7, Math.PI, 0); cg.stroke(); }
+    cg.fillStyle = '#fff'; cg.fillRect(-7.2, -6.2, 14.4, 13.4); cg.fillStyle = color; cg.fillRect(-7.2, -6.2, 14.4, 4); cg.restore();
+    cg.beginPath(); cg.moveTo(7, 30); cg.quadraticCurveTo(1, 37, 7, 39); cg.quadraticCurveTo(13, 37, 7, 30); cg.fillStyle = color; cg.fill(); cg.lineWidth = 1.2; cg.strokeStyle = '#1d2433'; cg.stroke();
+    hx = 7; hy = 38;
+  }
+  else {                                   // 직선·네모·동그라미: 십자 + 작은 모양 표시
+    cross(9); hx = hy = 20 - 0; cg.lineWidth = 1.6; cg.strokeStyle = '#1d2433'; cg.fillStyle = 'rgba(255,255,255,.9)';
+    cg.beginPath(); cg.rect(25, 25, 14, 14); cg.fill();
+    cg.beginPath();
+    if (tool === 'line') { cg.moveTo(27, 37); cg.lineTo(37, 27); }
+    else if (tool === 'rect') cg.rect(27.5, 28.5, 9, 7);
+    else cg.arc(32, 32, 5, 0, 7);
+    cg.strokeStyle = color === '#ffffff' ? '#1d2433' : color; cg.lineWidth = 2; cg.stroke();
+  }
+  view.style.cursor = `url(${curC.toDataURL()}) ${Math.round(hx)} ${Math.round(hy)}, crosshair`;
+}
+addEventListener('resize', cursor);
+if (window.ResizeObserver) new ResizeObserver(() => cursor()).observe(view);
 
 // ---------- 재생 ----------
 function play() {
   if (frames.length < 2) { $('msg').textContent = '장면이 2장 이상 있어야 움직여요.'; return; }
   let i = cur; draw(i, false);
   playing = setInterval(() => { i = (i + 1) % frames.length; draw(i, false); }, 1000 / fps);
-  $('play').textContent = '■ 멈춤'; document.body.classList.add('playing');
+  $('play').textContent = '■ 멈춤'; document.body.classList.add('playing'); cursor();
 }
-function stop() { clearInterval(playing); playing = null; $('play').textContent = '▶ 재생'; document.body.classList.remove('playing'); draw(); }
+function stop() { clearInterval(playing); playing = null; $('play').textContent = '▶ 재생'; document.body.classList.remove('playing'); draw(); cursor(); }
 $('play').onclick = () => playing ? stop() : play();
 
 document.addEventListener('keydown', e => {
@@ -534,7 +594,7 @@ $('saveMp4').onclick = async () => {
   $('over').hidden = true;
 };
 
-load().then(() => { renderStrip(); draw(); btns(); });
+load().then(() => { renderStrip(); draw(); btns(); cursor(); });
 }
 </script>
 </body>
