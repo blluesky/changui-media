@@ -47,6 +47,8 @@
   .mitem .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mitem .dur { color: var(--muted); font-size: 11px; }
   .mitem button { padding: 2px 8px; font-size: 16px; line-height: 1; }
+  .mitem .mdel { font-size: 13px; padding: 4px 6px; background: transparent; border-color: transparent; opacity: .55; }
+  .mitem .mdel:hover { opacity: 1; background: #4a2328; border-color: #e5384f; }
 
   #view { grid-area: view; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0e0f12; }
   #stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 12px; }
@@ -283,9 +285,9 @@ function ensureAudio() {
 
 // ---------- 실행 취소 ----------
 const undoStack = [], redoStack = [];
-const snap = () => JSON.stringify({ clips: state.clips, selected: state.selected, bgm: state.bgm, stickers: state.stickers, bg: state.bg });
+const snap = () => JSON.stringify({ clips: state.clips, selected: state.selected, bgm: state.bgm, stickers: state.stickers, bg: state.bg, gone: state.media.filter(m => m.removed).map(m => m.id) });
 function commit() { undoStack.push(snap()); if (undoStack.length > 100) undoStack.shift(); redoStack.length = 0; updateButtons(); }
-function restore(s) { const o = JSON.parse(s); state.clips = o.clips; state.selected = o.selected; state.bgm = o.bgm; state.stickers = o.stickers; state.bg = o.bg; renderBgm(); renderStickers(); pause(); seekTo(Math.min(state.time, totalDur())); refreshAll(); }
+function restore(s) { const o = JSON.parse(s); state.clips = o.clips; state.selected = o.selected; state.bgm = o.bgm; state.stickers = o.stickers; state.bg = o.bg; if (o.gone) { state.media.forEach(m => { m.removed = o.gone.includes(m.id); }); renderMedia(); } renderBgm(); renderStickers(); pause(); seekTo(Math.min(state.time, totalDur())); refreshAll(); }
 function undo() { if (!undoStack.length) return; redoStack.push(snap()); restore(undoStack.pop()); }
 function redo() { if (!redoStack.length) return; undoStack.push(snap()); restore(redoStack.pop()); }
 
@@ -329,11 +331,12 @@ async function loadMedia(file) {
   if (!state.clips.length) addClip(m.id);   // 첫 영상은 자동으로 타임라인에 추가
 }
 function renderMedia() {
-  $('#mediaList').innerHTML = state.media.map(m => `
-    <div class="mitem" data-id="${m.id}" title="누르면 미리보기, 더블클릭하면 타임라인에 추가">
+  $('#mediaList').innerHTML = state.media.filter(m => !m.removed).map(m => `
+    <div class="mitem" data-id="${m.id}" title="누르면 미리보기, 더블클릭하면 타임라인에 추가, 🗑로 목록에서 지우기">
       <img src="${m.thumb}" alt="">
       <div class="info"><div class="name">${escapeHtml(m.name)}</div><div class="dur">${m.type === 'image' ? '🖼 이미지' : fmt(m.duration)} · ${m.w}×${m.h}</div></div>
       <button data-add="${m.id}" title="타임라인 끝에 추가">+</button>
+      <button data-del="${m.id}" class="mdel" title="목록에서 지우기">🗑</button>
     </div>`).join('');
 }
 const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1434,12 +1437,28 @@ $('#fileIn').onchange = e => { importFiles([...e.target.files]); e.target.value 
 window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragover'); });
 window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragover'); });
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('dragover'); importFiles([...e.dataTransfer.files]); });
+function deleteMedia(id) {
+  const m = state.media.find(x => x.id === id); if (!m || state.exporting) return;
+  const used = state.clips.filter(c => c.mediaId === id).length;
+  if (used && !confirm(`"${m.name}"을(를) 지울까요?
+타임라인에 있는 클립 ${used}개도 함께 지워져요.
+(실행취소로 되돌릴 수 있어요)`)) return;
+  if (viewId === id) closeMedia();
+  commit(); pause();
+  m.removed = true;
+  state.clips = state.clips.filter(c => c.mediaId !== id);
+  if (!state.clips.some(c => c.id === state.selected)) state.selected = state.clips[0]?.id ?? null;
+  if (state.selText !== null && !textById(state.selText)) state.selText = null;
+  state.selBar = null;
+  renderMedia(); refreshAll(); seekTo(Math.min(state.time, totalDur()));
+}
 $('#mediaList').addEventListener('click', e => {
+  if (e.target.dataset.del) { deleteMedia(+e.target.dataset.del); return; }
   const id = e.target.dataset.add;
   if (id) { closeMedia(); addClip(+id); return; }
   const it = e.target.closest('.mitem'); if (it && e.detail < 2) openMedia(+it.dataset.id);
 });
-$('#mediaList').addEventListener('dblclick', e => { const it = e.target.closest('.mitem'); if (it && !e.target.dataset.add) { closeMedia(); addClip(+it.dataset.id); } });
+$('#mediaList').addEventListener('dblclick', e => { const it = e.target.closest('.mitem'); if (it && !e.target.closest('button')) { closeMedia(); addClip(+it.dataset.id); } });
 $('#playBtn').onclick = togglePlay;
 $('#startBtn').onclick = () => seekTo(0);
 $('#endBtn').onclick = () => seekTo(totalDur());
