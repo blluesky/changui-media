@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 배경 지우기 · 창의미래교육 미디어</title>
+<link rel="icon" type="image/png" href="img/mark.png">
+<style>
+  :root { --bg: #f5f3fb; --panel: #ffffff; --ink: #1d2433; --mute: #667085; --line: #dedbe8; --acc: #7b4dff; --acc2: #2f6bff; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; }
+  button, select, input { font: inherit; color: inherit; }
+  button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); cursor: pointer; font-weight: 700; }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main { background: var(--acc); color: #fff; border-color: var(--acc); }
+  button.main:hover:not(:disabled) { background: #6a3cf0; border-color: #6a3cf0; }
+  :focus-visible { outline: 3px solid var(--acc2); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px max(2vw, 14px); }
+  header img { display: block; height: 40px; width: auto; border-radius: 8px; }
+  header h1 { margin: 0; font-size: 24px; flex: 1; }
+  header h1 small { font-size: 14px; font-weight: 400; color: var(--mute); margin-left: 8px; }
+  .home { color: var(--mute); text-decoration: none; font-weight: 700; }
+  .home:hover { color: var(--ink); }
+  main { padding: 0 max(2vw, 14px) 24px; max-width: 1400px; margin: 0 auto; }
+
+  /* 처음 화면: 올리기 */
+  .drop { background: var(--panel); border: 2.5px dashed #c9c0ee; border-radius: 18px; min-height: min(62vh, 520px); display: grid; place-items: center; text-align: center; padding: 30px 16px; transition: .15s; }
+  .drop.over { border-color: var(--acc); background: #f0ebff; }
+  .drop .big { font-size: 56px; line-height: 1; margin-bottom: 8px; }
+  .drop h2 { margin: 0 0 6px; font-size: 24px; }
+  .drop p { margin: 0 0 18px; color: var(--mute); }
+  .drop .row { justify-content: center; }
+  .drop button { min-height: 50px; padding: 0 22px; font-size: 17px; }
+  kbd { font: 700 13px Consolas, monospace; border: 1.5px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 6px; background: #fff; }
+  .privacy { font-size: 13px; color: var(--mute); margin-top: 18px !important; }
+
+  /* 작업 화면 */
+  .work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  .work[hidden], .drop[hidden] { display: none; }
+  .stage { position: relative; border-radius: 16px; overflow: hidden; display: grid; place-items: center; padding: 14px; min-height: 300px;
+    background: #fff repeating-conic-gradient(#e9e6f2 0 25%, #fff 0 50%) 0 0 / 22px 22px; border: 1px solid var(--line); }
+  #view { display: block; max-width: 100%; max-height: calc(100dvh - 190px); touch-action: none; }
+  .busy { position: absolute; inset: 0; background: rgba(245,243,251,.88); display: grid; place-items: center; text-align: center; padding: 20px; }
+  .busy[hidden] { display: none; }
+  .busy strong { display: block; font-size: 18px; margin-bottom: 10px; }
+  .busy progress { width: min(320px, 80vw); height: 14px; accent-color: var(--acc); }
+  .busy small { display: block; color: var(--mute); margin-top: 8px; }
+  .spin { width: 44px; height: 44px; border: 5px solid #ddd3ff; border-top-color: var(--acc); border-radius: 50%; margin: 0 auto 12px; animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .bar .sp { flex: 1; }
+  .side { display: grid; gap: 12px; }
+  .card { background: var(--panel); border-radius: 14px; padding: 14px; border: 1px solid var(--line); }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sw { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
+  .sw[aria-pressed=true] { outline: 3px solid var(--acc2); outline-offset: 2px; }
+  .sw.clear { background: #fff repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
+  #bgColor { width: 38px; height: 38px; border: 0; padding: 0; background: none; cursor: pointer; }
+  label.rng { display: grid; grid-template-columns: 52px 1fr 40px; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+  label.rng input { width: 100%; accent-color: var(--acc); }
+  label.rng output { text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .note { font-size: 13px; color: var(--mute); margin: 8px 0 0; }
+  .grow { flex: 1; }
+  .card .row button { white-space: nowrap; padding: 0 12px; }
+  #msg { min-height: 20px; }
+  @media (max-width: 900px) {
+    .work { grid-template-columns: minmax(0, 1fr); }
+    #view { max-height: 60vh; }
+  }
+  @media (max-width: 600px) {
+    header { padding: 8px 12px; gap: 10px; }
+    header img { height: 32px; }
+    header h1 { font-size: 19px; }
+    header h1 small { display: none; }
+    main { padding: 0 8px 16px; }
+    .stage { padding: 8px; }
+    .drop h2 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" title="창의미래교육 미디어 홈"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"></a>
+  <h1>AI 배경 지우기 <small>사진의 배경을 한 번에 지워요</small></h1>
+  <a class="home" href="index.html">홈으로</a>
+</header>
+<main>
+  <section class="drop" id="drop">
+    <div>
+      <div class="big" aria-hidden="true">🪄</div>
+      <h2>사진을 여기에 끌어다 놓으세요</h2>
+      <p>또는 복사한 이미지를 <kbd>Ctrl</kbd> + <kbd>V</kbd> 로 붙여넣으세요.</p>
+      <div class="row">
+        <button class="main" id="pick">📁 이미지 올리기</button>
+        <button id="pasteBtn">📋 붙여넣기</button>
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <p class="privacy">사진은 서버로 올라가지 않고 이 컴퓨터 안에서 처리돼요.<br>처음 한 번은 AI 모델(약 45~90MB)을 내려받느라 시간이 조금 걸려요.</p>
+      <p class="note" id="dropMsg" role="status"></p>
+    </div>
+  </section>
+
+  <section class="work" id="work" hidden>
+    <div>
+      <div class="stage" id="stage">
+        <canvas id="view" aria-label="배경을 지운 사진"></canvas>
+        <div class="busy" id="busy" hidden><div><div class="spin"></div><strong id="busyT">배경을 지우는 중…</strong><progress id="busyP" max="1"></progress><small id="busyS"></small></div></div>
+      </div>
+      <div class="bar">
+        <button id="peek" title="누르고 있는 동안 원본을 보여 줘요">👁 원본 보기</button>
+        <span class="sp"></span>
+        <button id="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
+        <button id="redo" title="다시 (Ctrl+Y)">↷ 다시</button>
+      </div>
+    </div>
+    <aside class="side">
+      <section class="card">
+        <h2>저장하기</h2>
+        <div class="row"><button class="main grow" id="save">⬇ PNG로 저장</button><button class="grow" id="copy">📋 이미지 복사</button></div>
+        <p class="note">복사한 뒤 문서, 발표 자료, 영상 편집기 등에 <kbd>Ctrl</kbd>+<kbd>V</kbd> 로 붙여넣을 수 있어요.</p>
+        <p class="note" id="msg" role="status"></p>
+      </section>
+      <section class="card">
+        <h2>배경</h2>
+        <div class="row" id="bgs" role="group" aria-label="배경 고르기"></div>
+        <p class="note">배경을 고르지 않으면 투명한 PNG로 저장돼요.</p>
+      </section>
+      <section class="card">
+        <h2>손으로 다듬기</h2>
+        <div class="row" role="group" aria-label="다듬기 도구">
+          <button data-tool="none" aria-pressed="true">🖐 안 함</button>
+          <button data-tool="erase" aria-pressed="false">🧽 더 지우기</button>
+          <button data-tool="restore" aria-pressed="false">🖌 되살리기</button>
+        </div>
+        <label class="rng">굵기 <input type="range" id="size" min="4" max="120" value="30"><output id="sizeV">30</output></label>
+        <p class="note">AI가 덜 지운 곳은 ‘더 지우기’, 너무 지운 곳은 ‘되살리기’로 문질러 고쳐요.</p>
+      </section>
+      <section class="card">
+        <div class="row"><button class="grow" id="again">🖼 다른 사진</button></div>
+      </section>
+    </aside>
+  </section>
+</main>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const MODEL = 'onnx-community/ormbg-ONNX';
+const MAXSIDE = 2400;                      // 너무 큰 사진은 줄여서 다룬다
+
+let src = null;          // 원본 (캔버스)
+let mask = null;         // 남길 곳 = 불투명 (캔버스, 원본 크기)
+let bg = 'clear', tool = 'none', size = 30, peeking = false;
+let undoS = [], redoS = [], seg = null, segLoading = null, jobId = 0;
+const view = $('view'), vx = view.getContext('2d');
+
+// ---------- 이미지 받기: 파일 / 끌어다 놓기 / 붙여넣기 ----------
+$('pick').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (f) openBlob(f); e.target.value = ''; };
+for (const el of [$('drop'), $('stage')]) {
+  el.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+  el.addEventListener('dragleave', () => $('drop').classList.remove('over'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); $('drop').classList.remove('over');
+    const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+    if (f) openBlob(f); else tell('이미지 파일을 놓아 주세요.');
+  });
+}
+document.addEventListener('paste', e => {
+  const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+  if (it) { e.preventDefault(); openBlob(it.getAsFile()); }
+  else if (e.clipboardData && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) tell('붙여넣을 이미지가 없어요. 이미지를 먼저 복사해 주세요.');
+});
+$('pasteBtn').onclick = async () => {
+  try {
+    const items = await navigator.clipboard.read();
+    for (const it of items) { const t = it.types.find(t => t.startsWith('image/')); if (t) return openBlob(await it.getType(t)); }
+    tell('복사한 이미지가 없어요. 이미지를 먼저 복사해 주세요.');
+  } catch (err) { tell('이 브라우저에서는 버튼으로 붙여넣기가 안 돼요. 키보드 Ctrl + V 를 눌러 주세요.'); }
+};
+const tell = t => { ($('work').hidden ? $('dropMsg') : $('msg')).textContent = t; };
+
+async function openBlob(blob) {
+  let bmp;
+  try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+  catch (e) { tell('이 이미지는 열 수 없어요. JPG나 PNG로 해 주세요.'); return; }
+  const k = Math.min(1, MAXSIDE / Math.max(bmp.width, bmp.height));
+  src = document.createElement('canvas'); src.width = Math.round(bmp.width * k); src.height = Math.round(bmp.height * k);
+  src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height); bmp.close?.();
+  mask = null; undoS = []; redoS = []; btns();
+  view.width = src.width; view.height = src.height;
+  $('drop').hidden = true; $('work').hidden = false; $('msg').textContent = '';
+  render();
+  await removeBg();
+}
+
+// ---------- AI 배경 지우기 ----------
+async function getSeg() {
+  if (seg) return seg;
+  if (segLoading) return segLoading;
+  segLoading = (async () => {
+    busy('AI 준비하는 중…', 0, '처음 한 번만 모델을 내려받아요. 다음부터는 빨라요.');
+    const { pipeline, env } = await import(LIB);
+    env.allowLocalModels = false;
+    const files = {};
+    const progress_callback = p => {
+      if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; const v = Object.values(files); busy('AI 준비하는 중…', v.reduce((a, x) => a + x[0], 0) / v.reduce((a, x) => a + x[1], 0), `모델 내려받는 중 ${Math.round(v.reduce((a, x) => a + x[0], 0) / 1e6)}MB`); }
+    };
+    const tries = [];
+    if (navigator.gpu) tries.push({ device: 'webgpu', dtype: 'fp16' });
+    tries.push({ device: 'wasm', dtype: 'uint8' });
+    let last;
+    for (const o of tries) {
+      try { const p = await pipeline('background-removal', MODEL, { ...o, progress_callback }); p._dev = o.device; return p; }
+      catch (e) { last = e; console.warn('모델 준비 실패', o, e); }
+    }
+    throw last;
+  })();
+  try { seg = await segLoading; return seg; } finally { segLoading = null; }
+}
+async function removeBg() {
+  const my = ++jobId;
+  try {
+    const s = await getSeg();
+    if (my !== jobId) return;
+    busy('배경을 지우는 중…', null, s._dev === 'webgpu' ? '' : '컴퓨터에 따라 10~30초쯤 걸릴 수 있어요.');
+    await new Promise(r => setTimeout(r, 30));
+    const { RawImage } = await import(LIB);
+    const res = await s(RawImage.fromCanvas(src)), out = Array.isArray(res) ? res[0] : res;
+    if (my !== jobId) return;
+    mask = maskFrom(out);
+    $('busy').hidden = true; render();
+    $('msg').textContent = '배경을 지웠어요. 덜 지워진 곳은 ‘손으로 다듬기’로 고칠 수 있어요.';
+  } catch (e) {
+    console.error(e);
+    if (my !== jobId) return;
+    $('busy').hidden = true;
+    mask = full();
+    render();
+    $('msg').textContent = 'AI를 준비하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요. 지금은 ‘더 지우기’로 직접 지울 수 있어요.';
+  }
+}
+// 결과에서 투명도만 꺼내 원본 크기의 가림판으로 만든다
+function maskFrom(out) {
+  const w = out.width, h = out.height, ch = out.channels, d = out.data;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), im = g.createImageData(w, h);
+  for (let i = 0, j = 0; j < w * h; j++, i += ch) { const a = ch === 4 ? d[i + 3] : d[i]; im.data[j * 4] = im.data[j * 4 + 1] = im.data[j * 4 + 2] = 255; im.data[j * 4 + 3] = a; }
+  g.putImageData(im, 0, 0);
+  if (w === src.width && h === src.height) return c;
+  const m = document.createElement('canvas'); m.width = src.width; m.height = src.height;
+  m.getContext('2d').drawImage(c, 0, 0, m.width, m.height); return m;
+}
+function full() { const m = document.createElement('canvas'); m.width = src.width; m.height = src.height; const g = m.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, m.width, m.height); return m; }
+function busy(t, p, s) { $('busy').hidden = false; $('busyT').textContent = t; if (p == null) $('busyP').removeAttribute('value'); else $('busyP').value = p; $('busyS').textContent = s || ''; }
+
+// ---------- 그리기 ----------
+const cut = document.createElement('canvas');
+function compose(target, withBg) {
+  const g = target.getContext('2d'), w = target.width, h = target.height;
+  cut.width = w; cut.height = h; const c = cut.getContext('2d');
+  c.globalCompositeOperation = 'copy'; c.drawImage(src, 0, 0, w, h);
+  c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0, w, h);
+  c.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, w, h);
+  if (withBg && bg !== 'clear') {
+    if (bg === 'blur') { g.filter = `blur(${Math.round(Math.max(w, h) / 60)}px)`; g.drawImage(src, -w * .03, -h * .03, w * 1.06, h * 1.06); g.filter = 'none'; }
+    else { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+  }
+  g.drawImage(cut, 0, 0);
+}
+function render() {
+  if (!src) return;
+  if (peeking || !mask) { vx.clearRect(0, 0, view.width, view.height); vx.drawImage(src, 0, 0); return; }
+  compose(view, true);
+}
+
+// ---------- 배경 고르기 ----------
+const BGS = [['clear', '투명'], ['#ffffff', '흰색'], ['#1d2433', '검정'], ['#ffe14d', '노랑'], ['#ff8fb1', '분홍'], ['#7fd1ff', '하늘'], ['#7ee0a1', '연두'], ['blur', '원래 배경 흐리게']];
+$('bgs').innerHTML = BGS.map(([v, n]) => `<button class="sw${v === 'clear' ? ' clear' : ''}" data-bg="${v}" title="${n}" aria-label="${n}" aria-pressed="${v === bg}" style="${v.startsWith('#') ? 'background:' + v : v === 'blur' ? 'background:linear-gradient(135deg,#a3c4f3,#f7c8e0);filter:blur(.4px)' : ''}"></button>`).join('') + '<input type="color" id="bgColor" value="#c8b6ff" aria-label="다른 색">';
+const setBg = v => { bg = v; document.querySelectorAll('[data-bg]').forEach(b => b.setAttribute('aria-pressed', b.dataset.bg === v)); render(); };
+$('bgs').addEventListener('click', e => { const b = e.target.closest('[data-bg]'); if (b) setBg(b.dataset.bg); });
+$('bgColor').addEventListener('input', e => setBg(e.target.value));
+
+// ---------- 원본 보기 ----------
+const peek = on => { peeking = on; render(); };
+$('peek').addEventListener('pointerdown', () => peek(true));
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('peek').addEventListener(ev, () => peeking && peek(false));
+$('peek').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); peek(true); } });
+$('peek').addEventListener('keyup', () => peek(false));
+
+// ---------- 손으로 다듬기 ----------
+const setTool = t => { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); cursor(); };
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('size').oninput = e => { size = +e.target.value; $('sizeV').textContent = size; cursor(); };
+const pt = e => { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) * view.width / r.width, (e.clientY - r.top) * view.height / r.height]; };
+const scale = () => view.width / (view.getBoundingClientRect().width || 1);   // 화면 굵기 → 실제 픽셀
+let stroke = null;
+function dab(a, b) {
+  const g = mask.getContext('2d'), w = size * scale();
+  g.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
+  g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = w; g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); if (a === b) { g.arc(a[0], a[1], w / 2, 0, 7); g.fill(); } else { g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+  g.globalCompositeOperation = 'source-over';
+}
+view.addEventListener('pointerdown', e => {
+  if (tool === 'none' || !mask || e.button > 0) return;
+  view.setPointerCapture(e.pointerId);
+  pushUndo(); const p = pt(e); stroke = p; dab(p, p); render();
+});
+view.addEventListener('pointermove', e => {
+  if (!stroke) return;
+  for (const ev of (e.getCoalescedEvents?.() || [e])) { const p = pt(ev); dab(stroke, p); stroke = p; }
+  render();
+});
+const end = () => { stroke = null; };
+view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end);
+function cursor() {
+  if (tool === 'none') { view.style.cursor = ''; return; }
+  const d = Math.max(4, Math.min(120, size)), S = Math.ceil(d) + 8, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'); g.beginPath(); g.arc(S / 2, S / 2, d / 2, 0, 7);
+  g.fillStyle = tool === 'erase' ? 'rgba(255,255,255,.35)' : 'rgba(123,77,255,.25)'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.3; g.strokeStyle = tool === 'erase' ? '#1d2433' : '#7b4dff'; g.setLineDash(tool === 'erase' ? [3, 2] : []); g.stroke();
+  view.style.cursor = `url(${c.toDataURL()}) ${S / 2} ${S / 2}, crosshair`;
+}
+
+// ---------- 되돌리기 ----------
+const snap = () => mask.getContext('2d').getImageData(0, 0, mask.width, mask.height);
+function pushUndo() { undoS.push(snap()); if (undoS.length > 20) undoS.shift(); redoS = []; btns(); }
+function undo() { if (!undoS.length) return; redoS.push(snap()); mask.getContext('2d').putImageData(undoS.pop(), 0, 0); render(); btns(); }
+function redo() { if (!redoS.length) return; undoS.push(snap()); mask.getContext('2d').putImageData(redoS.pop(), 0, 0); render(); btns(); }
+function btns() { $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length; }
+$('undo').onclick = undo; $('redo').onclick = redo;
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range') return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
+});
+
+// ---------- 저장 / 복사 ----------
+function result() { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; compose(c, true); return new Promise(r => c.toBlob(r, 'image/png')); }
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+$('save').onclick = async () => {
+  if (!mask) return;
+  const b = await result(), a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = `배경지우기_${stamp()}.png`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  $('msg').textContent = 'PNG로 저장했어요.';
+};
+$('copy').onclick = async () => {
+  if (!mask) return;
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': result() })]); $('msg').textContent = '이미지를 복사했어요. 원하는 곳에 Ctrl + V 로 붙여넣으세요.'; }
+  catch (e) { $('msg').textContent = '이 브라우저에서는 복사가 안 돼요. PNG로 저장해서 써 주세요.'; }
+};
+$('again').onclick = () => { jobId++; $('busy').hidden = true; $('work').hidden = true; $('drop').hidden = false; $('dropMsg').textContent = ''; src = mask = null; };
+btns();
+</script>
+</body>
