@@ -75,6 +75,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .drawing canvas{cursor:crosshair}
 @media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){header{padding-bottom:10px}.tools{width:100%}.tools select{flex:1 1 8em}}
+.portal-home{display:inline-flex;align-items:center;gap:4px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#0b3a5b,#0a8fd8);color:#fff!important;font-weight:700;font-size:14px;line-height:1.2;text-decoration:none!important;white-space:nowrap;flex:none;box-shadow:0 3px 10px rgba(10,111,168,.25)}.portal-home:hover{filter:brightness(1.1)}
 </style>
 </head>
 <body>
@@ -82,7 +83,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
   <a class="brand" href="index.html" title="창의미래교육 미디어 홈"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"></a>
   <h1>4컷 만화 만들기<small>칸에 사진을 넣거나 그리기 모드로 직접 그리고, 말풍선을 끌어서 옮기세요. 꼬리 끝 파란 점을 끌면 말하는 사람을 가리켜요.</small></h1>
   <div class="tools">
-    <a href="index.html" class="home">홈으로</a>
+    <a href="index.html" class="home">미디어 홈</a><a class="portal-home" href="https://blluesky.github.io/changui-edu/" title="창의미래교육 교육포털">🏠 포털 홈</a>
     <button id="undo" title="되돌리기 (Ctrl+Z)">되돌리기</button>
     <button id="redo" title="다시 하기 (Ctrl+Y)">다시</button>
     <select id="layout" aria-label="칸 배치"><option value="2x2">2×2 격자</option><option value="1x4">세로 4칸</option></select>
