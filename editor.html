@@ -88,6 +88,8 @@
   .clip.trimming { outline: 2px solid var(--accent2); z-index: 3; }
   .clip .h:hover { background: var(--accent2); }
   .clip .h.l { left: 0; } .clip .h.r { right: 0; }
+  .tail { position: absolute; top: 6px; height: 84px; border: 2px dashed #6b7280; border-radius: 6px; color: var(--muted); font-size: 11px; padding: 4px 8px; overflow: hidden; white-space: nowrap; pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 8px, transparent 8px 16px); }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: #000c; color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: .2s; z-index: 99; }
   #toast.on { opacity: 1; transform: translate(-50%, 0); }
   #playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); pointer-events: none; z-index: 10; }
@@ -329,7 +331,10 @@ const fmt = t => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t 
   return String(m).padStart(2, '0') + ':' + s.toFixed(2).padStart(5, '0'); };
 const mediaOf = c => state.media.find(m => m.id === c.mediaId);
 const clipDur = c => (c.out - c.in) / c.speed;
-const totalDur = () => state.clips.reduce((a, c) => a + clipDur(c), 0);
+const clipsDur = () => state.clips.reduce((a, c) => a + clipDur(c), 0);
+// 음악·목소리가 영상보다 길면 소리가 끝날 때까지 마지막 장면을 멈춰 보여 준다 (영상 끝까지 자동으로 깔리는 반복 음악은 빼고)
+const soundEnd = () => state.bgm.reduce((a, b) => b.len === null && b.loop ? a : Math.max(a, b.start + bgmLen(b)), 0);
+const totalDur = () => { const v = clipsDur(); return state.clips.length ? Math.max(v, soundEnd()) : v; };
 const starts = () => { let t = 0; return state.clips.map(c => { const s = t; t += clipDur(c); return s; }); };
 function clipAt(t) {
   let s = 0;
@@ -480,7 +485,7 @@ function addClip(mediaId) {
 }
 
 // ---------- 재생 엔진 ----------
-let playToken = 0, switching = false, onEnd = null, imgBase = 0;
+let playToken = 0, switching = false, onEnd = null, imgBase = 0, tailing = false, tailBase = 0;
 async function startClip(i, local) {
   const token = ++playToken;
   const c = state.clips[i], m = mediaOf(c);
@@ -497,13 +502,18 @@ async function play() {
   ensureAudio();
   if (state.time >= totalDur() - 0.04) state.time = 0;
   state.playing = true; updatePlayBtn();
+  if (state.time >= clipsDur() - 0.02) { startTail(); return; }
   const a = clipAt(state.time);
   switching = true;
   await startClip(a.i, a.local);
   switching = false;
 }
+function startTail() {      // 클립은 다 끝났고 소리만 남은 부분
+  const last = state.clips.length - 1; state.curIdx = last;
+  tailing = true; tailBase = performance.now() - (state.time - clipsDur()) * 1000;
+}
 function pause() {
-  state.playing = false; playToken++; switching = false;
+  state.playing = false; playToken++; switching = false; tailing = false;
   state.media.forEach(m => { if (m.video) m.video.pause(); if (m.gain) m.gain.gain.value = 0; });
   syncBgm();
   updatePlayBtn();
@@ -527,7 +537,10 @@ function fadeAlpha(c, local) {
 
 function tick() {
   if (state.fastExport) { updateTimeUI(); requestAnimationFrame(tick); return; }   // 빠른 내보내기가 화면을 직접 그린다
-  if (state.playing && !switching) {
+  if (state.playing && tailing) {
+    state.time = Math.min(totalDur(), clipsDur() + (performance.now() - tailBase) / 1000);
+    if (state.time >= totalDur() - 0.001) { pause(); if (onEnd) { const f = onEnd; onEnd = null; f(); } }
+  } else if (state.playing && !switching) {
     const c = state.clips[state.curIdx];
     if (!c) { pause(); }
     else {
@@ -541,6 +554,8 @@ function tick() {
           state.time = st[state.curIdx + 1];
           switching = true;
           startClip(state.curIdx + 1, 0).finally(() => { switching = false; });
+        } else if (totalDur() > clipsDur() + 0.02) {
+          state.time = clipsDur(); startTail();
         } else {
           state.time = totalDur(); pause();
           if (onEnd) { const f = onEnd; onEnd = null; f(); }
@@ -572,6 +587,7 @@ function render() {
   if (state.playing && state.curIdx >= 0) { i = state.curIdx; local = state.time - starts()[i]; }
   else { const a = clipAt(state.time); i = a.i; local = a.local; }
   const c = state.clips[i]; if (!c) return;
+  local = Math.min(local, clipDur(c));
   const m = mediaOf(c), src = m.type === 'image' ? m.img : m.frame || m.video;
   ctx.globalAlpha = fadeAlpha(c, local);
   if (m.type === 'image' || m.frame || m.video.readyState >= 2) {
@@ -787,6 +803,8 @@ function renderTimeline() {
       <div class="lbl">${escapeHtml(m.name)} · ${clipDur(c).toFixed(1)}s</div>
       <div class="h l" data-h="l"></div><div class="h r" data-h="r"></div></div>`;
   }).join('');
+  const ce = clipsDur(), tail = total - ce;
+  if (tail > 0.02) $('#track').insertAdjacentHTML('beforeend', `<div class="tail" style="left:${ce * pps}px;width:${tail * pps}px" title="음악·목소리가 끝날 때까지 마지막 장면을 멈춰 보여 줘요">⏸ 소리가 끝날 때까지 마지막 장면 유지 · ${tail.toFixed(1)}s</div>`);
   renderMusic();
   $('#tlHint').style.display = state.clips.length ? 'none' : '';
 }
@@ -1437,7 +1455,7 @@ async function exportFast() {
         clip = c;
         if (m.type !== 'image') { reader = new FrameReader(m, info.get(m.id).video); reader.seek(c.in); }
       }
-      if (reader) await reader.show(Math.min(c.in + (t - st[a.i]) * c.speed, c.out));
+      if (reader) await reader.show(Math.min(c.in + (t - st[a.i]) * c.speed, c.out - 0.5 / FPS));
       check();
       state.time = t; render();
       const vf = new VideoFrame(canvas, { timestamp: Math.round(i / FPS * 1e6), duration: Math.round(1e6 / FPS) });
