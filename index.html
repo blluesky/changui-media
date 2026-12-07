@@ -17,8 +17,10 @@
   a { color: inherit; }
   a:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
   .btn { display: inline-block; background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; border-radius: 10px; padding: 14px 26px; }
-  nav { display: flex; align-items: center; gap: 18px; }
-  .nav { font-weight: 700; text-decoration: none; }
+  nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  @media (min-width: 761px) { .nav { font-size: 15px; } header .btn { padding-left: 16px; padding-right: 16px; } }
+  .nav { font-weight: 700; text-decoration: none; white-space: nowrap; }
+  header .btn, .portal-home { white-space: nowrap; }
   .nav:hover { color: var(--teal); text-decoration: underline; }
   .comic { background: var(--teal); color: #fff; padding: 64px 0; }
   .comic .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
@@ -43,6 +45,16 @@
   .cutout::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 3px dashed var(--ink); }
   .cutout i { position: absolute; left: 50%; bottom: -8%; width: 42%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50% 50% 0 0; background: var(--teal); z-index: 1; }
   .cutout b { position: absolute; left: 50%; top: 14%; width: 24%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #f6c59e; border: 3px solid var(--ink); z-index: 2; }
+  .pixel { background: #fff1e6; padding: 64px 0; }
+  .pixel .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
+  .pixel p { margin: 0 0 24px; }
+  .pixel .btn { background: #e8572f; }
+  .pixel .btn:hover { background: var(--ink); }
+  .pxheart { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; width: min(320px, 80%); margin: 0 auto; animation: beat 1s steps(1) infinite; }
+  .pxheart i { aspect-ratio: 1; border-radius: 3px; background: #fff; }
+  .pxheart i.r { background: #ef4444; } .pxheart i.d { background: #7f1d1d; } .pxheart i.w { background: #fecaca; }
+  @keyframes beat { 50% { transform: scale(.9); } }
+  @media (prefers-reduced-motion: reduce) { .pxheart { animation: none; } }
   .flip { background: var(--ink); color: #fff; padding: 64px 0; }
   .flip .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
   .flip p { margin: 0 0 24px; opacity: .9; }
@@ -84,12 +96,12 @@
   .how li::marker { font-weight: 800; color: var(--coral); }
   .how .tips { max-width: 680px; margin: 28px 0 32px; color: var(--sub); }
   footer { border-top: 1px solid #e6dcc4; padding: 24px 0; font-size: 14px; color: var(--sub); }
-  @media (max-width: 760px) { .bgr .wrap { grid-template-columns: minmax(0, 1fr); } .flip .wrap { grid-template-columns: minmax(0, 1fr); } .kids .wrap { grid-template-columns: minmax(0, 1fr); } .acts { order: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); } nav { flex: 1 0 100%; flex-wrap: wrap; gap: 6px 14px; font-size: 15px; } header .btn { margin-left: auto; padding: 8px 12px; } .comic .wrap { grid-template-columns: minmax(0, 1fr); } header .wrap { flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; } .logo { flex: 1 0 100%; } .logo img { height: 34px; } nav { flex: 1; justify-content: space-between; } nav a { white-space: nowrap; } .hero, dl { grid-template-columns: minmax(0, 1fr); } .hero { padding-top: 20px; } header .btn { padding: 9px 14px; } }
+  @media (max-width: 760px) { .pixel .wrap { grid-template-columns: minmax(0, 1fr); } .bgr .wrap { grid-template-columns: minmax(0, 1fr); } .flip .wrap { grid-template-columns: minmax(0, 1fr); } .kids .wrap { grid-template-columns: minmax(0, 1fr); } .acts { order: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); } nav { flex: 1 0 100%; flex-wrap: wrap; gap: 6px 14px; font-size: 15px; } header .btn { margin-left: auto; padding: 8px 12px; } .comic .wrap { grid-template-columns: minmax(0, 1fr); } header .wrap { flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; } .logo { flex: 1 0 100%; } .logo img { height: 34px; } nav { flex: 1; justify-content: space-between; } nav a { white-space: nowrap; } .hero, dl { grid-template-columns: minmax(0, 1fr); } .hero { padding-top: 20px; } header .btn { padding: 9px 14px; } }
 .portal-home{display:inline-flex;align-items:center;gap:4px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#0b3a5b,#0a8fd8);color:#fff!important;font-weight:700;font-size:14px;line-height:1.2;text-decoration:none!important;white-space:nowrap;flex:none;box-shadow:0 3px 10px rgba(10,111,168,.25)}.portal-home:hover{filter:brightness(1.1)}
 </style>
 </head>
 <body>
-<header><div class="wrap"><a class="logo" href="index.html"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"><span>미디어</span></a><nav><a class="nav" href="comic.html">💬 4컷 만화</a><a class="nav" href="kids.html">🖍️ 꼬마 작가</a><a class="nav" href="flip.html">🎞️ 플립북</a><a class="nav" href="bg.html">🪄 배경 지우기</a><a class="btn" href="editor.html">편집기 열기</a><a class="portal-home" href="https://blluesky.github.io/changui-edu/" title="창의미래교육 교육포털">🏠 포털 홈</a></nav></div></header>
+<header><div class="wrap"><a class="logo" href="index.html"><img src="img/logo.png" alt="창의미래교육" width="184" height="40"><span>미디어</span></a><nav><a class="nav" href="comic.html">💬 4컷 만화</a><a class="nav" href="kids.html">🖍️ 꼬마 작가</a><a class="nav" href="flip.html">🎞️ 플립북</a><a class="nav" href="bg.html">🪄 배경 지우기</a><a class="nav" href="pixel.html">👾 픽셀 아트</a><a class="btn" href="editor.html">편집기 열기</a><a class="portal-home" href="https://blluesky.github.io/changui-edu/" title="창의미래교육 교육포털">🏠 포털 홈</a></nav></div></header>
 <main>
   <section class="wrap hero">
     <div>
@@ -141,6 +153,14 @@
       <a class="btn" href="flip.html">플립북 그리기</a>
     </div>
     <div class="pages" aria-hidden="true"><span></span><span></span><span><i></i></span></div>
+  </div></section>
+  <section class="pixel"><div class="wrap">
+    <div>
+      <h2>픽셀 아트 · 움직이는 이모티콘</h2>
+      <p>네모 칸을 하나씩 칠해서 귀여운 픽셀 그림을 그려요. 장면을 복사해 조금씩 바꾸면 움직이는 이모티콘이 되고, 움직이는 GIF로 저장해 메신저나 발표 자료에 쓸 수 있어요. 좌우 대칭 그리기도 돼요.</p>
+      <a class="btn" href="pixel.html">픽셀 그리기</a>
+    </div>
+    <div class="pxheart" aria-hidden="true"><i></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i></i><i class="d"></i><i class="r"></i><i class="r"></i><i class="d"></i><i></i><i class="d"></i><i class="r"></i><i class="r"></i><i class="d"></i><i class="r"></i><i class="w"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="d"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="d"></i><i class="d"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="d"></i><i></i><i class="d"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="d"></i><i></i><i></i><i></i><i class="d"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="r"></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i></div>
   </div></section>
   <section class="bgr"><div class="wrap">
     <div class="cutout" aria-hidden="true"><i></i><b></b></div>
