@@ -141,6 +141,8 @@
   .chip { font: 18px "Segoe UI Emoji", sans-serif; padding: 2px 5px; }
   .chip.sel { border-color: var(--accent2); }
   #stage { position: relative; }
+  .clip, .music, .tbar, .ebar { touch-action: none; }
+  #preview { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #screenText { position: absolute; z-index: 15; margin: 0; border: 2px solid var(--accent2); border-radius: 6px; background: rgba(0,0,0,.75); color: #fff; text-align: center; resize: none; overflow: hidden; white-space: pre; outline: none; }
   #mediaView { position: absolute; inset: 0; z-index: 20; background: #0e0f12; display: flex; flex-direction: column; }
   #mvTop { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); white-space: nowrap; }
@@ -1005,7 +1007,7 @@ function renderInspector() {
     <div class="sec"><h3>자막 / 글맵시</h3>
       <div class="chips" style="margin-bottom:6px">${c.texts.length > 1 ? c.texts.map((x, i) => `<button class="chip${x === T ? ' sel' : ''}" data-text="${x.id}" style="font-size:12px;font-family:inherit;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i + 1}. ${escapeHtml([...(x.content.trim() || '빈 자막')].slice(0, 8).join(''))}</button>`).join('') : ''}<button class="chip" data-act="addtext" style="font-size:12px;font-family:inherit">＋ 자막 추가</button></div>
       <textarea data-k="text.content" id="textIn" rows="2" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:5px;color:inherit;font:inherit;font-family:'Malgun Gothic','Segoe UI Emoji',sans-serif;padding:4px 6px;resize:vertical" placeholder="자막을 입력하세요 (줄바꿈 가능)">${escapeHtml(T.content)}</textarea>
-      <div style="color:var(--muted);font-size:11px;margin-top:4px">화면의 자막: 끌면 이동 · 모서리나 휠로 크기 · 두 번 누르면 수정</div>
+      <div style="color:var(--muted);font-size:11px;margin-top:4px">화면의 자막: 끌면 이동 · 모서리나 휠로 크기 · 두 번 누르면 수정 · 태블릿은 두 손가락으로 벌리면 크기</div>
       <div class="row" style="margin-top:6px"><label>나오는 때</label><input type="number" data-k="text.start" min="0" step="0.5" value="${textTime(T).s.toFixed(1)}"><span class="val">초</span></div>
       <div class="row"><label>길이</label><input type="number" data-k="text.len" min="0.3" step="0.5" value="${textTime(T).len.toFixed(1)}"><span class="val">초</span></div>
       <div class="btns"><button data-act="fittext">클립 길이에 맞추기</button></div>
@@ -2085,7 +2087,7 @@ function renderStickers() {
       <div class="row wide"><label>배경색</label><input type="color" data-g="color" value="${state.bg.color}"></div>
       ${rangeRow('data-g="scale"', '영상 크기', 30, 100, 1, state.bg.scale, '%')}
     </div>
-    <div style="color:var(--muted);font-size:11px">이모지를 누르면 화면 맨 앞에 들어가요. 미리보기에서 끌면 이동, 모서리를 끌거나 휠을 굴리면 크기, 동그란 점을 끌면 회전해요. (Shift: 15도씩) 나오는 시간은 아래 타임라인의 이모지 막대를 끌어서 바꿔요.</div>
+    <div style="color:var(--muted);font-size:11px">이모지를 누르면 화면 맨 앞에 들어가요. 미리보기에서 끌면 이동, 모서리를 끌거나 휠을 굴리면 크기, 동그란 점을 끌면 회전해요. (Shift: 15도씩) 나오는 시간은 아래 타임라인의 이모지 막대를 끌어서 바꿔요. 태블릿에서는 두 손가락으로 벌리고 돌리면 크기·회전이 바뀌어요.</div>
     <div class="emojis">${stickerEmojis.map(e => `<button data-st="${e}">${e}</button>`).join('')}</div>
     <div class="row"><label>흩뿌릴 개수</label><input type="range" id="scatterN" min="3" max="40" step="1" value="${scatterN}"><span class="val" id="scatterNV">${scatterN}개</span></div>
     <div class="btns"><button data-sact="scatter">${lastEmoji} <span id="scatterBtnN">${scatterN}</span>개 흩뿌리기</button><button class="danger" data-sact="clear"${state.stickers.length ? '' : ' disabled'}>모두 지우기</button></div>
@@ -2140,7 +2142,8 @@ function stickerPose(s) {
   }
   return { x, y, rot: rot + s.angle * Math.PI / 180, size };
 }
-const handleSize = () => 12 * canvas.width / (canvas.getBoundingClientRect().width || canvas.width);
+const COARSE = matchMedia('(pointer:coarse)').matches;
+const handleSize = () => (COARSE ? 24 : 12) * canvas.width / (canvas.getBoundingClientRect().width || canvas.width);
 // 이모지 기준 좌표(회전 전)를 화면 좌표로 바꾼다
 const stickerToCanvas = (p, dx, dy) => [p.x + dx * Math.cos(p.rot) - dy * Math.sin(p.rot), p.y + dx * Math.sin(p.rot) + dy * Math.cos(p.rot)];
 const handles = p => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => stickerToCanvas(p, a * p.size * .65, b * p.size * .65));
@@ -2153,6 +2156,7 @@ function canvasPoint(e) { const r = canvas.getBoundingClientRect(), k = canvas.w
 function onHandle(mx, my) {
   const s = selSticker(); if (!s || state.playing || !stickerOn(s)) return null;
   const hs = handleSize(), p = stickerPose(s), near = ([x, y]) => Math.abs(mx - x) < hs && Math.abs(my - y) < hs;
+  if (COARSE && Math.hypot(mx - p.x, my - p.y) < p.size * .5) return null;   // 손가락: 가운데를 누르면 손잡이보다 이동이 먼저
   if (near(rotHandle(p))) return { s, kind: 'rotate' };
   return handles(p).some(near) ? { s, kind: 'size' } : null;
 }
@@ -2181,8 +2185,40 @@ function drawStickers() {
     }
   }
 }
-canvas.addEventListener('mousedown', e => {
-  if (e.button !== 0 || state.exporting) return;
+// ---------- 손가락 두 개: 이모지는 크기·회전·이동, 자막은 크기·이동 ----------
+const PT = new Map(); let pinch = null, pinchUsed = false, lastTap = { t: 0, id: null }, deferDeselect = false;
+function startPinch() {
+  const tc = shownText(), s = !tc && selSticker(); if (!tc && !(s && stickerOn(s))) return;
+  const [a, b] = [...PT.values()], r = canvas.getBoundingClientRect();
+  pinch = { before: snap(), r, d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a0: Math.atan2(b[1] - a[1], b[0] - a[0]), m0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+  if (tc) { if (tc.px == null && textBox) { tc.px = textBox.cx / canvas.width; tc.py = textBox.cy / canvas.height; } Object.assign(pinch, { t: tc, size0: tc.size, x0: tc.px, y0: tc.py }); }
+  else Object.assign(pinch, { s, size0: s.size, ang0: s.angle, x0: s.x, y0: s.y });
+  pinchUsed = true;
+}
+function movePinch() {
+  if (!pinch || PT.size < 2) return;
+  const [a, b] = [...PT.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d0, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const dx = (m[0] - pinch.m0[0]) / pinch.r.width, dy = (m[1] - pinch.m0[1]) / pinch.r.height;
+  if (pinch.t) { const t = pinch.t; t.size = Math.round(clamp(pinch.size0 * k, 16, 400)); t.px = clamp(pinch.x0 + dx, 0, 1); t.py = clamp(pinch.y0 + dy, 0, 1); }
+  else { const s = pinch.s, turn = (Math.atan2(b[1] - a[1], b[0] - a[0]) - pinch.a0) * 180 / Math.PI; setSize(s, pinch.size0 * k); s.angle = ((Math.round(pinch.ang0 + turn) % 360) + 360) % 360; s.x = clamp(pinch.x0 + dx, 0, 1); s.y = clamp(pinch.y0 + dy, 0, 1); }
+}
+function endPinch() {
+  if (!pinch) return; const p = pinch; pinch = null;
+  undoStack.push(p.before); redoStack.length = 0; updateButtons();
+  if (p.t) refreshAll(); else renderStickers();
+}
+canvas.addEventListener('pointerdown', e => {
+  PT.set(e.pointerId, [e.clientX, e.clientY]);
+  if (PT.size === 1) pinchUsed = false;
+  if (PT.size === 2) startPinch();
+}, true);
+window.addEventListener('pointermove', e => { if (!PT.has(e.pointerId)) return; PT.set(e.pointerId, [e.clientX, e.clientY]); movePinch(); });
+['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => {
+  if (!PT.delete(e.pointerId)) return; if (PT.size < 2) endPinch();
+  if (!PT.size && deferDeselect) { deferDeselect = false; if (!pinchUsed) { state.selText = null; state.selSticker = null; renderStickers(); refreshAll(); } }
+}));
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || state.exporting || PT.size > 1) return;
   const r = canvas.getBoundingClientRect(), [mx, my] = canvasPoint(e);
   document.activeElement?.blur();
   const tc = shownText();
@@ -2194,8 +2230,11 @@ canvas.addEventListener('mousedown', e => {
     $('#textIn').scrollIntoView({ block: 'center' });
     const before = snap(), size0 = t.size, d0 = Math.hypot(mx - b.cx, my - b.cy) || 1;
     let moved = false;
+    // 손가락으로 두 번 톡톡 누르면 자막 고치기
+    if (e.pointerType !== 'mouse') { const now = performance.now(); if (lastTap.id === t.id && now - lastTap.t < 380) { lastTap = { t: 0, id: null }; openTextEdit(t); return; } lastTap = { t: now, id: t.id }; }
     const move = ev => {
-      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return;
+      if (pinch || pinchUsed) return;
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < (e.pointerType === 'mouse' ? 3 : 8)) return;
       const [x, y] = canvasPoint(ev);
       if (!moved) { moved = true; t.px = b.cx / canvas.width; t.py = b.cy / canvas.height; }
       if (sizing) t.size = Math.round(clamp(size0 * Math.hypot(x - b.cx, y - b.cy) / d0, 16, 400));
@@ -2205,12 +2244,14 @@ canvas.addEventListener('mousedown', e => {
       }
     };
     const up = () => {
-      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
-      if (moved) { undoStack.push(before); redoStack.length = 0; refreshAll(); $('#textIn').scrollIntoView({ block: 'center' }); }
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      if (moved && !pinchUsed) { undoStack.push(before); redoStack.length = 0; refreshAll(); $('#textIn').scrollIntoView({ block: 'center' }); }
     };
-    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     return;
   }
+  // 손가락: 빈 곳을 눌렀을 때 바로 선택을 풀지 않아요 (두 번째 손가락으로 크기를 바꿀 수 있게)
+  if (e.pointerType !== 'mouse' && !grip && !stickerAt(mx, my) && (state.selText !== null || state.selSticker !== null)) { deferDeselect = true; return; }
   state.selText = null;
   const s = grip ? grip.s : stickerAt(mx, my);
   state.selSticker = s ? s.id : null; renderStickers();
@@ -2218,6 +2259,7 @@ canvas.addEventListener('mousedown', e => {
   e.preventDefault(); showTab('emoji');
   const before = snap(), o = { ...s }, p0 = stickerPose(s), d0 = Math.hypot(mx - p0.x, my - p0.y) || 1;
   const move = ev => {
+    if (pinch || pinchUsed) return;
     if (grip?.kind === 'rotate') {
       const [x, y] = canvasPoint(ev), turn = Math.atan2(y - p0.y, x - p0.x) - Math.atan2(my - p0.y, mx - p0.x);
       let a = o.angle + turn * 180 / Math.PI;
@@ -2228,17 +2270,19 @@ canvas.addEventListener('mousedown', e => {
     else { s.x = clamp(o.x + (ev.clientX - e.clientX) / r.width, 0, 1); s.y = clamp(o.y + (ev.clientY - e.clientY) / r.height, 0, 1); }
   };
   const up = () => {
-    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    if (pinchUsed) { renderStickers(); return; }
     if (s.x !== o.x || s.y !== o.y || s.size !== o.size || s.angle !== o.angle) { undoStack.push(before); redoStack.length = 0; updateButtons(); }
     renderStickers();
   };
-  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 });
 canvas.addEventListener('dblclick', e => {
   const hit = !state.exporting && onText(...canvasPoint(e)); if (!hit) return;
   e.preventDefault(); openTextEdit(textById(hit.id));
 });
 canvas.addEventListener('mousemove', e => {
+  if (e.buttons) return;
   const [mx, my] = canvasPoint(e);
   if (onTextHandle(mx, my)) { canvas.style.cursor = 'nwse-resize'; return; }
   if (onText(mx, my)) { canvas.style.cursor = 'move'; return; }
@@ -2255,6 +2299,20 @@ canvas.addEventListener('wheel', e => {
   const next = s.size * (e.deltaY < 0 ? 1.08 : 1 / 1.08);
   if (tc) s.size = clamp(next > s.size ? Math.ceil(next) : Math.floor(next), 16, 400); else setSize(s, next);
 }, { passive: false });
+// ---------- 태블릿: 타임라인 막대(영상·음악·자막·이모지)도 손가락으로 끌 수 있게 ----------
+// 손가락 동작을 마우스 동작으로 바꿔 기존 끌기 코드를 그대로 써요
+(() => {
+  const SEL = '.clip, .music, .tbar, .ebar, #tlInner';
+  let on = null;
+  const fire = (type, el, e) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: type === 'mouseup' ? 0 : 1, shiftKey: e.shiftKey }));
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || on !== null) return;
+    const el = e.target.closest && e.target.closest(SEL); if (!el) return;
+    on = e.pointerId; e.preventDefault(); fire('mousedown', e.target, e);
+  }, true);
+  window.addEventListener('pointermove', e => { if (e.pointerId === on) fire('mousemove', window.document.body, e); });
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => { if (e.pointerId !== on) return; on = null; fire('mouseup', window.document.body, e); }));
+})();
 renderBgm(); renderStickers();
 
 refreshAll();
